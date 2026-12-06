@@ -79,6 +79,7 @@ BATTLE_PATCHES = (
     InstructionPatch(0x003D2824, 0x10200016, 0x10000016),
     InstructionPatch(0x003D4930, 0x1040006F, 0x1000006F),
     InstructionPatch(0x003E2E88, 0x1460002F, 0x00000000),
+    InstructionPatch(0x00410B78, 0x1460006F, 0x00000000),
     InstructionPatch(0x00430B74, 0x1262000A, 0x10000024),
     InstructionPatch(0x00431A64, 0x12820022, 0x10000022),
     InstructionPatch(0x00431C1C, 0x12820010, 0x10000010),

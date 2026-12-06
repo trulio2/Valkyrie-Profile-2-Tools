@@ -38,7 +38,7 @@ patch=1,EE,2049BF60,extended,34020001
 patch=1,EE,2049C094,extended,00000000
 patch=1,EE,2049C0C8,extended,34030001
 // ---- In-Battle Checksum
-patch=1,EE,E014102A,extended,00397CAC
+patch=1,EE,E015102A,extended,00397CAC
 patch=1,EE,20397BF8,extended,00000000
 patch=1,EE,20397C0C,extended,1000002E
 patch=1,EE,20397C74,extended,10000010
@@ -56,6 +56,7 @@ patch=1,EE,203D27FC,extended,10000020
 patch=1,EE,203D2824,extended,10000016
 patch=1,EE,203D4930,extended,1000006F
 patch=1,EE,203E2E88,extended,00000000
+patch=1,EE,20410B78,extended,00000000
 patch=1,EE,20430B74,extended,10000024
 patch=1,EE,20431A64,extended,10000022
 patch=1,EE,20431C1C,extended,10000010
