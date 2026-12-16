@@ -131,6 +131,13 @@ CHEATS = (
         False,
     ),
     Cheat(
+        "angel-slayer-passive",
+        "Angel Slayer Passive Effect",
+        "Replaces Angel Slayer's random damage with the \"May transform "
+        "inflicted damage into HP\" effect.",
+        False,
+    ),
+    Cheat(
         "restore-all-sealstones",
         "Restore A Sealstone To Unlock All",
         "Unlocks every sealstone when any one is restored.",

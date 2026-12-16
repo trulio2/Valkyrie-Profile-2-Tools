@@ -496,6 +496,12 @@ description=Changes Angel Slayer to allow for 3 attacks
 patch=1,EE,00315280,word,C0000000
 
 
+[Angel Slayer Passive Effect]
+author=Trulio
+description=Changes Angel Slayer's passive effect from random damage to the "May transform inflicted damage into HP" effect
+patch=1,EE,0031528C,word,00000005
+
+
 // Restored Sealstones won't show up in their original places on the map, so this could make some puzzles harder to solve
 // Removed Lightning/Earth Blessings and Wrath of Bread Alone to help with Crawsus Forest and Palace of the Dragon puzzles
 [Restore A Sealstone To Unlock All]

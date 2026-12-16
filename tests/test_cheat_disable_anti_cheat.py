@@ -26,6 +26,9 @@ from tools.cheat_patcher.cheats.battle_anti_freeze import (
     PATCHED_INSTRUCTION as ANTI_FREEZE_PATCHED,
     TARGET_ADDRESS as ANTI_FREEZE_ADDRESS,
 )
+from tools.cheat_patcher.cheats.angel_slayer_passive import (
+    PATCHES as ANGEL_PASSIVE_PATCHES,
+)
 from tools.cheat_patcher.cheats.battle_menu_always import (
     GUARD_ADDRESS as BATTLE_MENU_GUARD,
     GUARD_INSTRUCTION as BATTLE_MENU_GUARD_WORD,
@@ -146,7 +149,8 @@ def make_resource_3():
     for patch in RESIDENT_PATCHES:
         struct.pack_into("<I", second_output, patch.address - base,
                          patch.original)
-    for address, original, _ in HEAVENLY_RESOURCE3_PATCHES:
+    for address, original, _ in (HEAVENLY_RESOURCE3_PATCHES +
+                                 ANGEL_PASSIVE_PATCHES):
         struct.pack_into("<I", second_output, address - base, original)
     # This Ether record has unrelated flags in the other three bytes.
     struct.pack_into("<I", second_output, 0x003170F4 - base, 0x00001400)
@@ -581,8 +585,8 @@ class CompleteBuildTests(unittest.TestCase):
             result = build_iso(source, output)
 
             self.assertEqual(
-                ("add-characters", "angel-slayer", "equip-everything",
-                 "99-skill-points", "battle-anti-freeze",
+                ("add-characters", "angel-slayer", "angel-slayer-passive",
+                 "equip-everything", "99-skill-points", "battle-anti-freeze",
                  "battle-menu-always", "36-character-limit",
                  "infinite-ap-attacks", "dupe-attacks",
                  "100-percent-drop-rate", "negate-encounters",

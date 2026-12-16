@@ -56,7 +56,7 @@ the complete arguments.
 | `stop-removing-characters`       | (!) Stop The Game From Removing Characters                       | Keeps protected party members when the active roster is rebuilt.      |
 | `36-character-limit`             | (!) 36 Characters Limit                                          | Raises the permanent roster limit from 33 to 36.                      |
 | `join-all-unlocked`              | (!) Characters Join With All Skills, Spells And Attacks Unlocked | Recruited characters arrive with every ability unlocked.              |
-| `add-characters`                 | (!) Add Characters                                               | Holds L1+L2+R1+R2 to add the special-character roster to the party.   |
+| `add-characters`                 | (!) Add Characters                                               | Holds □+△+L1+L2+R1+R2 to add the special-character roster to the party.   |
 | `join-level-1`                   | (!) Characters Join At Level 1                                   | Makes the characters recruited by Add Characters join at level 1.     |
 | `heavenly-punishment-15-ap`      | (!) Heavenly Punishment Costs 15 AP                              | Reduces Freya's Heavenly Punishment AP cost to 15.                    |
 | `infinite-ap-attacks`            | (!) Infinite AP And Attacks                                      | Removes AP costs and the attack-chain limit in battle.                |
@@ -68,6 +68,7 @@ the complete arguments.
 | `equip-everything`               | Let Everyone Equip Everything                                    | Allows every character to equip every weapon and armor.               |
 | `ether-set-effects`              | Ether Set Effects                                                | Gives passive effects to the four Ether-set pieces.                   |
 | `angel-slayer`                   | Angel Slayer                                                     | Gives Angel Slayer three attacks.                                     |
+| `angel-slayer-passive`           | Angel Slayer Passive Effect                                      | Replaces its random damage with a chance to turn damage into HP.      |
 | `restore-all-sealstones`         | Restore A Sealstone To Unlock All                                | Unlocks every sealstone when any one is restored.                     |
 | `no-limit-sealstone-withdrawals` | No Limit For Sealstone Withdrawals                               | Removes the switching limit; its displayed value may become negative. |
 | `99-skill-points`                | 99 Skill Points                                                  | Gives every character 99 skill points in the Skill menu.              |

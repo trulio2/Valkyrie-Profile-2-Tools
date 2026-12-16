@@ -10,6 +10,7 @@ from tools.cheat_patcher.cheats import (
     add_characters,
     all_items_99,
     angel_slayer,
+    angel_slayer_passive,
     battle_anti_freeze,
     battle_menu_always,
     character_limit_36,
@@ -125,6 +126,12 @@ def main(argv=None):
                 % (angel_slayer.TARGET_ADDRESS, angel_slayer.ORIGINAL_WORD,
                    angel_slayer.PATCHED_WORD, applied.resource,
                    patch.stream_number, patch.module_offset)
+            )
+        elif applied.name == "angel-slayer-passive":
+            print(
+                "Angel Slayer Passive Effect: EE 0x%08X 0x%08X -> 0x%08X "
+                "(resource %d)"
+                % (*angel_slayer_passive.PATCHES[0], applied.resource)
             )
         elif applied.name == "equip-everything":
             print(

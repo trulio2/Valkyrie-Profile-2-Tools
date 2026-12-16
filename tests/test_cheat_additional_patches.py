@@ -9,6 +9,8 @@ from tools.cheat_patcher import (
     battle_overlay, main_overlay, menu_overlay, resource3_overlay
 )
 from tools.cheat_patcher.cheats import (
+    angel_slayer,
+    angel_slayer_passive,
     character_limit_36,
     drop_rate_100,
     dupe_attacks,
@@ -90,6 +92,29 @@ class AdditionalPatchTests(unittest.TestCase):
                 "<I", new, 0x003170F4 - resource3_overlay.LOAD_ADDRESS
             )[0],
         )
+
+    def test_angel_slayer_passive_changes_only_its_word(self):
+        resource = make_resource_3()
+        old = resource3_overlay.read(resource).output
+        result = angel_slayer_passive.patch_resource(resource)
+        new = resource3_overlay.read(result.data).output
+        assert_word_changes(
+            self, old, new, resource3_overlay.LOAD_ADDRESS,
+            angel_slayer_passive.PATCHES
+        )
+        with self.assertRaisesRegex(ValueError, "already patched"):
+            angel_slayer_passive.patch_resource(result.data)
+
+    def test_both_angel_slayer_cheats_apply_in_either_order(self):
+        resource = make_resource_3()
+        outputs = []
+        for modules in ((angel_slayer, angel_slayer_passive),
+                        (angel_slayer_passive, angel_slayer)):
+            data = resource
+            for module in modules:
+                data = module.patch_resource(data).data
+            outputs.append(resource3_overlay.read(data).output)
+        self.assertEqual(outputs[0], outputs[1])
 
     def test_infinite_ap_rejects_a_condition_with_only_matching_low_half(self):
         resource, _, _ = make_battle_resource()

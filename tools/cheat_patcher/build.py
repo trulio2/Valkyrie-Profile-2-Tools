@@ -14,6 +14,7 @@ from .cheats import (
     add_characters,
     all_items_99,
     angel_slayer,
+    angel_slayer_passive,
     battle_anti_freeze,
     battle_menu_always,
     character_limit_36,
@@ -39,6 +40,7 @@ from .cheats import (
 PATCHERS = {
     "add-characters": add_characters,
     "angel-slayer": angel_slayer,
+    "angel-slayer-passive": angel_slayer_passive,
     "equip-everything": equip_everything,
     "99-skill-points": skill_points_99,
     "battle-anti-freeze": battle_anti_freeze,
