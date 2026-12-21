@@ -102,8 +102,9 @@ class AdditionalPatchTests(unittest.TestCase):
             self, old, new, resource3_overlay.LOAD_ADDRESS,
             angel_slayer_passive.PATCHES
         )
-        with self.assertRaisesRegex(ValueError, "already patched"):
-            angel_slayer_passive.patch_resource(result.data)
+        again = angel_slayer_passive.patch_resource(result.data)
+        self.assertEqual(result.data, again.data)
+        self.assertEqual(0, again.change_count)
 
     def test_both_angel_slayer_cheats_apply_in_either_order(self):
         resource = make_resource_3()

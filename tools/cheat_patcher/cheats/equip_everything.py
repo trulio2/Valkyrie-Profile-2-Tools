@@ -44,7 +44,15 @@ def patch_resource(resource):
     overlay = menu_overlay.read(resource, RESOURCE, LABEL, MODE)
     observed = _instruction(overlay.output)
     if observed == PATCHED_INSTRUCTION:
-        raise ValueError("Let Everyone Equip Everything is already patched")
+        return ResourcePatch(
+            data=resource,
+            stream_offset=overlay.stream_offset,
+            overlay_offset=TARGET_OFFSET,
+            old_stored_size=overlay.stored_size,
+            new_stored_size=overlay.stored_size,
+            wrapper_span=overlay.wrapper_span,
+            allocation_size=len(resource),
+        )
     if observed != ORIGINAL_INSTRUCTION:
         raise ValueError(
             "CampEquip instruction validation failed at EE 0x%08X; expected "

@@ -96,9 +96,9 @@ class ResourcePatchTests(unittest.TestCase):
         self.assertEqual(bytes(expected), new_streams[1].output)
         self.assertEqual(len(original), len(patch.data))
 
-    def test_rejects_an_already_patched_resource(self):
-        with self.assertRaisesRegex(ValueError, "already patched"):
-            patch_resource(make_resource(PATCHED_WORD))
+    def test_leaves_an_already_patched_resource_alone(self):
+        resource = make_resource(PATCHED_WORD)
+        self.assertEqual(resource, patch_resource(resource).data)
 
     def test_rejects_unknown_trailing_data(self):
         resource = bytearray(make_resource())

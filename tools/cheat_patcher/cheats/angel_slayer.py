@@ -77,14 +77,22 @@ def _locate_target(resource, expected_word):
 def patch_resource(resource):
     """Patch resource 3 while preserving its outer allocation."""
     resource = bytes(resource)
-    try:
-        stream, module_base, module_offset, _ = _locate_target(
-            resource, ORIGINAL_WORD
+    words = {item[3] for item in _target_candidates(resource)}
+    patched = PATCHED_WORD in words and ORIGINAL_WORD not in words
+    stream, module_base, module_offset, _ = _locate_target(
+        resource, PATCHED_WORD if patched else ORIGINAL_WORD
+    )
+    if patched:
+        return ResourcePatch(
+            data=resource,
+            stream_number=stream.number,
+            stream_offset=stream.offset,
+            module_base=module_base,
+            module_offset=module_offset,
+            old_stored_size=stream.stored_size,
+            new_stored_size=stream.stored_size,
+            allocation_size=len(resource),
         )
-    except ValueError as error:
-        if any(item[3] == PATCHED_WORD for item in _target_candidates(resource)):
-            raise ValueError("Angel Slayer is already patched in this image") from error
-        raise
     if stream.next_offset:
         raise ValueError("target is not in the final SLE stream")
     if stream.mode != 3:

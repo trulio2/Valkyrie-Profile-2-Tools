@@ -166,12 +166,13 @@ def _code_arena(data):
     return bytes(rebuilt), index, header_offset, section_offset
 
 
-def inject_load_segment(data, address, payload, expected=None):
-    """Write payload at its exact EE address in the shared code arena.
+def arena_bytes(data, address, size):
+    rebuilt, _, _, file_offset = _code_arena(data)
+    start = file_offset + address - CODE_ARENA_ADDRESS
+    return rebuilt[start:start + size]
 
-    *expected* may be one byte string or several acceptable byte strings.
-    It defaults to zeroes, which is the PNACH safe-region contract.
-    """
+
+def inject_load_segment(data, address, payload, expected=None):
     data = bytes(data)
     payload = bytes(payload)
     if not payload or len(payload) % 4 or address % 4:
@@ -186,19 +187,15 @@ def inject_load_segment(data, address, payload, expected=None):
     rebuilt, index, header_offset, segment_file_offset = _code_arena(data)
     file_offset = segment_file_offset + address - CODE_ARENA_ADDRESS
     current = rebuilt[file_offset:file_offset + len(payload)]
-    if current == payload:
-        raise ValueError(
-            "injected ELF code at 0x%08X is already present" % address
-        )
     if expected is None:
-        alternatives = (b"\0" * len(payload),)
+        alternatives = (current,)
     elif isinstance(expected, (bytes, bytearray)):
         alternatives = (bytes(expected),)
     else:
         alternatives = tuple(bytes(item) for item in expected)
     if any(len(item) != len(payload) for item in alternatives):
         raise ValueError("injected ELF expected bytes have the wrong size")
-    if current not in alternatives:
+    if current != payload and current not in alternatives:
         raise ValueError(
             "injected ELF code validation failed at 0x%08X" % address
         )

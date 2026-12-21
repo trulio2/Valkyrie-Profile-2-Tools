@@ -48,8 +48,13 @@ def patch_resource(resource):
     originals = tuple(original for _, original, _ in PATCHES)
     patched = tuple(replacement for _, _, replacement in PATCHES)
     if observed == patched:
-        raise ValueError("99 Skill Points is already patched")
-    if observed != originals:
+        return ResourcePatch(
+            resource, overlay.stream_offset, TARGET_OFFSETS,
+            overlay.stored_size, overlay.stored_size, overlay.wrapper_span,
+            len(resource)
+        )
+    if any(word not in pair for word, pair in
+           zip(observed, zip(originals, patched))):
         raise ValueError(
             "CampSkill instruction validation failed; expected %s, found %s"
             % ("/".join("0x%08X" % word for word in originals),

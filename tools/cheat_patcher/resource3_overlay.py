@@ -92,8 +92,11 @@ def patch_words(resource, label, patches):
     originals = tuple(original for _, original, _ in patches)
     replacements = tuple(replacement for _, _, replacement in patches)
     if observed == replacements:
-        raise ValueError("%s is already patched in resource 3" % label)
-    if observed != originals:
+        return PatchedOverlay(
+            resource, offsets, overlay.stored_size, overlay.stored_size
+        )
+    if any(word not in pair for word, pair in
+           zip(observed, zip(originals, replacements))):
         raise ValueError(
             "%s validation failed; expected %s, found %s"
             % (label,

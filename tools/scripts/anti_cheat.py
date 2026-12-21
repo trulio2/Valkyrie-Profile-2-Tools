@@ -94,9 +94,6 @@ CORRUPTED_SAVE_PATCHES = (
 
 ALL_BATTLE_PATCHES = BATTLE_PATCHES + CORRUPTED_SAVE_PATCHES
 
-# A disc can have the first group patched and the second retail.
-BATTLE_GROUPS = (BATTLE_PATCHES, CORRUPTED_SAVE_PATCHES)
-
 
 @dataclass(frozen=True)
 class ComponentPatch:
@@ -133,48 +130,25 @@ def _validate_base(output, base, label):
         )
 
 
-def is_patched(output, base, patches, label):
-    """True if every word is patched, False if every word is retail."""
-    observed = []
+def pending_patches(output, base, patches, label):
+    """The patches whose word is still retail; any other word is refused."""
+    pending = []
     for patch in patches:
         offset = patch.address - base
         if not 0 <= offset <= len(output) - 4:
             raise ValueError(
                 "%s does not cover EE address 0x%08X" % (label, patch.address)
             )
-        observed.append(_word(output, offset))
-    if all(value == patch.patched for value, patch in zip(observed, patches)):
-        return True
-    for value, patch in zip(observed, patches):
-        if value not in (patch.original, patch.patched):
+        value = _word(output, offset)
+        if value == patch.original:
+            pending.append(patch)
+        elif value != patch.patched:
             raise ValueError(
                 "%s validation failed at EE 0x%08X; expected 0x%08X or "
                 "0x%08X, found 0x%08X"
                 % (label, patch.address, patch.original, patch.patched, value)
             )
-    changed = [patch for value, patch in zip(observed, patches)
-               if value == patch.patched]
-    if changed:
-        raise ValueError(
-            "%s is partly patched: %d of %d anti-cheat words are already "
-            "changed, starting at EE 0x%08X"
-            % (label, len(changed), len(patches), changed[0].address)
-        )
-    return False
-
-
-def _battle_groups(patches):
-    patches = tuple(patches)
-    return BATTLE_GROUPS if patches == ALL_BATTLE_PATCHES else (patches,)
-
-
-def _pending_battle(output, patches):
-    """The battle words still retail, group by group."""
-    return tuple(
-        patch for group in _battle_groups(patches)
-        if not is_patched(output, BATTLE_ADDRESS, group, "battle overlay")
-        for patch in group
-    )
+    return tuple(pending)
 
 
 def _patch_words(output, base, patches):
@@ -203,15 +177,17 @@ def patch_main_resource(resource):
     resource = bytes(resource)
     overlay = main_overlay.read(resource)
     base = main_overlay.LOAD_ADDRESS
-    if is_patched(overlay.output, base, MAIN_PATCHES, "main overlay"):
+    pending = pending_patches(overlay.output, base, MAIN_PATCHES,
+                              "main overlay")
+    if not pending:
         return _unchanged(resource, "main overlay")
-    patched_output = _patch_words(overlay.output, base, MAIN_PATCHES)
+    patched_output = _patch_words(overlay.output, base, pending)
     rebuilt, new_stored_size = main_overlay.replace(resource, patched_output)
     new_overlay = main_overlay.read(rebuilt)
-    _verify_output(overlay.output, new_overlay.output, base, MAIN_PATCHES,
+    _verify_output(overlay.output, new_overlay.output, base, pending,
                    "main overlay")
     return ComponentPatch(
-        rebuilt, len(resource), "main overlay", len(MAIN_PATCHES),
+        rebuilt, len(resource), "main overlay", len(pending),
         overlay.stored_size, new_stored_size
     )
 
@@ -227,11 +203,11 @@ def patch_memory_card_resource(resource):
             or any(resource[len(stream.encoded):stream.next_offset])):
         raise ValueError("memory-card overlay has unsupported SLE geometry")
     _validate_base(stream.output, MEMORY_CARD_ADDRESS, "memory-card overlay")
-    if is_patched(stream.output, MEMORY_CARD_ADDRESS, MEMORY_CARD_PATCHES,
-                  "memory-card overlay"):
+    pending = pending_patches(stream.output, MEMORY_CARD_ADDRESS,
+                              MEMORY_CARD_PATCHES, "memory-card overlay")
+    if not pending:
         return _unchanged(resource, "memory-card overlay")
-    patched_output = _patch_words(stream.output, MEMORY_CARD_ADDRESS,
-                                  MEMORY_CARD_PATCHES)
+    patched_output = _patch_words(stream.output, MEMORY_CARD_ADDRESS, pending)
     encoded = sle.conceal(
         slz12.compress(patched_output, 1, next_offset=stream.next_offset)
     )
@@ -245,10 +221,10 @@ def patch_memory_card_resource(resource):
     if resource[stream.next_offset:] != rebuilt[stream.next_offset:]:
         raise ValueError("streams after the memory-card overlay changed")
     _verify_output(stream.output, new_stream.output, MEMORY_CARD_ADDRESS,
-                   MEMORY_CARD_PATCHES, "memory-card overlay")
+                   pending, "memory-card overlay")
     return ComponentPatch(
         rebuilt, len(resource), "memory-card overlay",
-        len(MEMORY_CARD_PATCHES), stream.stored_size, new_stream.stored_size
+        len(pending), stream.stored_size, new_stream.stored_size
     )
 
 
@@ -258,17 +234,19 @@ def patch_resident_resource(resource):
     offset, output = glyph_range.resident_overlay(resource)
     base = glyph_range.LOAD_ADDRESS
     _validate_base(output, base, "resident overlay")
-    if is_patched(output, base, RESIDENT_PATCHES, "resident overlay"):
+    pending = pending_patches(output, base, RESIDENT_PATCHES,
+                              "resident overlay")
+    if not pending:
         return _unchanged(resource, "resident overlay")
-    patched_output = _patch_words(output, base, RESIDENT_PATCHES)
+    patched_output = _patch_words(output, base, pending)
     rebuilt = glyph_range.replace_resident(resource, offset, patched_output)
     new_offset, new_output = glyph_range.resident_overlay(rebuilt)
     if new_offset != offset:
         raise ValueError("resident overlay moved")
-    _verify_output(output, new_output, base, RESIDENT_PATCHES,
+    _verify_output(output, new_output, base, pending,
                    "resident overlay")
     return ComponentPatch(
-        rebuilt, len(resource), "resident overlay", len(RESIDENT_PATCHES)
+        rebuilt, len(resource), "resident overlay", len(pending)
     )
 
 
@@ -297,9 +275,11 @@ def patch_save_resource(resource):
     resource = bytes(resource)
     stream, span = _save_wrapper(resource)
     _validate_base(stream.output, SAVE_ADDRESS, "save overlay")
-    if is_patched(stream.output, SAVE_ADDRESS, SAVE_PATCHES, "save overlay"):
+    pending = pending_patches(stream.output, SAVE_ADDRESS, SAVE_PATCHES,
+                              "save overlay")
+    if not pending:
         return _unchanged(resource, "save overlay")
-    patched_output = _patch_words(stream.output, SAVE_ADDRESS, SAVE_PATCHES)
+    patched_output = _patch_words(stream.output, SAVE_ADDRESS, pending)
     encoded = sle.conceal(slz12.compress(patched_output, 1))
     capacity = span - 0x10
     aligned_size = (len(encoded) + 3) & ~3
@@ -314,9 +294,9 @@ def patch_save_resource(resource):
     if new_span != span or resource[span:] != rebuilt[span:]:
         raise ValueError("save overlay suffix changed")
     _verify_output(stream.output, new_stream.output, SAVE_ADDRESS,
-                   SAVE_PATCHES, "save overlay")
+                   pending, "save overlay")
     return ComponentPatch(
-        rebuilt, len(resource), "save overlay", len(SAVE_PATCHES),
+        rebuilt, len(resource), "save overlay", len(pending),
         stream.stored_size, new_stream.stored_size
     )
 
@@ -337,7 +317,8 @@ def patch_battle_resource(resource, patches=BATTLE_PATCHES):
     overlay = battle_overlay.read(resource)
     _validate_base(overlay.output, BATTLE_ADDRESS, "battle overlay")
     _check_battle_guard(overlay.output)
-    pending = _pending_battle(overlay.output, patches)
+    pending = pending_patches(overlay.output, BATTLE_ADDRESS, patches,
+                              "battle overlay")
     if not pending:
         return _unchanged(resource, "battle overlay")
     patched_output = _patch_words(overlay.output, BATTLE_ADDRESS, pending)
@@ -359,7 +340,8 @@ def battle_edits(output, patches=BATTLE_PATCHES):
             patch.address - BATTLE_ADDRESS, overlay_edits.word(patch.original),
             overlay_edits.word(patch.patched),
             "anti-cheat at 0x%08X" % patch.address)
-        for patch in _pending_battle(output, patches)
+        for patch in pending_patches(output, BATTLE_ADDRESS, patches,
+                                     "battle overlay")
     ]
 
 
@@ -369,8 +351,10 @@ def patch_executable(data):
     offset = elf.file_offset_for_address(data, EXECUTABLE_ADDRESS, 4)
     observed = _word(data, offset)
     if observed == EXECUTABLE_PATCHED:
+        crc = elf.pcsx2_crc(data)
         return ComponentPatch(data, len(data), "main executable", 0,
-                              file_offset=offset)
+                              file_offset=offset, original_crc=crc,
+                              patched_crc=crc)
     if observed != EXECUTABLE_ORIGINAL:
         raise ValueError(
             "executable validation failed at EE 0x%08X; expected 0x%08X, "

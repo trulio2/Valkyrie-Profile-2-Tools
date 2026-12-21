@@ -65,7 +65,16 @@ def patch_resource(resource):
     _, start, item_end, old_stored_size, output = _first_stream(resource)
     module_base, module_offset, observed = _instruction(output)
     if observed == PATCHED_INSTRUCTION:
-        raise ValueError("Anti Freeze In Battles is already patched")
+        return ResourcePatch(
+            data=resource,
+            stream_offset=start,
+            module_base=module_base,
+            module_offset=module_offset,
+            old_stored_size=old_stored_size,
+            new_stored_size=old_stored_size,
+            item_span=item_end - start,
+            allocation_size=len(resource),
+        )
     if observed != ORIGINAL_INSTRUCTION:
         raise ValueError(
             "battle instruction validation failed at EE 0x%08X; expected "

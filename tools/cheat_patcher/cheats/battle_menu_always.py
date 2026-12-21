@@ -67,8 +67,13 @@ def patch_resource(resource):
     originals = tuple(original for _, original, _ in PATCHES)
     replacements = tuple(replacement for _, _, replacement in PATCHES)
     if observed == replacements:
-        raise ValueError("Battle Menu Always Available is already patched")
-    if observed != originals:
+        return ResourcePatch(
+            resource, len(resource), "battle menu cooldown", 0,
+            overlay.stream_offset, TARGET_OFFSETS, overlay.stored_size,
+            overlay.stored_size, overlay.item_span,
+        )
+    if any(word not in pair for word, pair in
+           zip(observed, zip(originals, replacements))):
         raise ValueError(
             "battle-menu instruction validation failed; expected %s, found %s"
             % ("/".join("0x%08X" % word for word in originals),

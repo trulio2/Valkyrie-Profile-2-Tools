@@ -6,7 +6,8 @@ import struct
 import unittest
 
 from tools.cheat_patcher import (
-    battle_overlay, direct_overlay, elf, menu_overlay, resource3_overlay
+    battle_overlay, direct_overlay, elf, injected_code, menu_overlay,
+    resource3_overlay,
 )
 from tools.cheat_patcher.cheats import (
     all_items_99,
@@ -178,6 +179,24 @@ class AllItemsTests(unittest.TestCase):
             (0x81DB0002, 0x00000000, 0x13600007, 0x00000000),
             words_at(details.data, 0x01FEBD50, 4),
         )
+
+    def test_the_other_item_cheat_or_an_older_routine_is_replaced(self):
+        executable, _ = make_executable()
+        older = tuple(
+            injected_code.Write(write.address,
+                                tuple(word ^ 4 for word in write.words))
+            for write in all_items_99.INJECT_WRITES)
+        discs = {
+            "older": injected_code.patch_executable(
+                executable, "older routine", older).data,
+            "all": all_items_99.patch_executable(executable).data,
+            "unlocked": unlocked_items_99.patch_executable(executable).data,
+        }
+        for module in ITEM_CHEATS:
+            clean = module.patch_executable(executable).data
+            for name, disc in discs.items():
+                with self.subTest(cheat=module.LABEL, disc=name):
+                    self.assertEqual(clean, module.patch_executable(disc).data)
 
     def test_all_items_takes_precedence_over_unlocked_items(self):
         from tools.cheat_patcher.catalog import required_with

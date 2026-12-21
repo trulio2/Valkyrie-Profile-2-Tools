@@ -21,6 +21,12 @@ def patch(resource, resource_number, label, patches, guards):
     output, offsets = _overlay_patch._patch_words(
         old.output, LOAD_ADDRESS, label, patches, guards
     )
+    if output == old.output:
+        return _overlay_patch.ResourcePatch(
+            resource, len(resource),
+            "%s resource %d" % (label, resource_number), 0, offsets,
+            old.stored_size, old.stored_size, fixed_span=FIXED_SPAN,
+        )
     rebuilt, new_size = direct_overlay.replace(
         resource, output, resource_number, owner, MODE, FIXED_SPAN
     )

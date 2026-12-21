@@ -36,13 +36,26 @@ class AddCharactersTests(unittest.TestCase):
         ):
             add_characters.patch_executable(bytes(bad))
 
-    def test_rejects_a_hook_that_is_already_patched(self):
+    def test_applying_it_again_changes_nothing(self):
         executable, _ = make_executable()
         patched = add_characters.patch_executable(executable).data
-        with self.assertRaisesRegex(
-            ValueError, "Add Characters is already patched in the executable"
-        ):
-            add_characters.patch_executable(patched)
+        self.assertEqual(
+            patched, add_characters.patch_executable(patched).data)
+
+    def test_applying_it_again_keeps_the_level_one_recruits(self):
+        executable, _ = make_executable()
+        patched = join_level_1.patch_executable(
+            add_characters.patch_executable(executable).data).data
+        self.assertEqual(
+            patched, add_characters.patch_executable(patched).data)
+
+    def test_the_two_recruitment_cheats_can_be_added_in_either_order(self):
+        executable, _ = make_executable()
+        level_first = add_characters.patch_executable(
+            join_level_1.patch_executable(executable).data).data
+        add_first = join_level_1.patch_executable(
+            add_characters.patch_executable(executable).data).data
+        self.assertEqual(add_first, level_first)
 
     def test_installs_the_exact_routine_and_hook_word(self):
         executable, _ = make_executable()

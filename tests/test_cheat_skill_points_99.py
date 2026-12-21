@@ -49,11 +49,10 @@ class SkillPointsResourceTests(unittest.TestCase):
         self.assertEqual(span, details.wrapper_span)
         self.assertEqual(len(original), len(details.data))
 
-    def test_rejects_an_already_patched_overlay(self):
+    def test_leaves_an_already_patched_overlay_alone(self):
         patched = tuple(replacement for _, _, replacement in PATCHES)
         resource, _, _ = make_skill_resource(patched)
-        with self.assertRaisesRegex(ValueError, "already patched"):
-            patch_resource(resource)
+        self.assertEqual(resource, patch_resource(resource).data)
 
     def test_rejects_a_different_instruction_with_the_same_guard_half(self):
         resource, _, _ = make_skill_resource((0xDEAD0003, PATCHES[1][1]))

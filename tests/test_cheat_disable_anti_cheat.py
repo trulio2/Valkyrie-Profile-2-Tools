@@ -457,15 +457,38 @@ class AlreadyDisabledTests(unittest.TestCase):
                 self.assertEqual(0, again.change_count)
                 self.assertEqual(once.data, again.data)
 
-    def test_a_half_patched_owner_is_refused(self):
+    def test_a_half_patched_owner_gets_the_words_it_lacks(self):
         from tools.scripts import anti_cheat
         base = 0x00495500
         output = bytearray(0x8000)
         _plant(output, base, SAVE_PATCHES)
         first = SAVE_PATCHES[0]
         struct.pack_into("<I", output, first.address - base, first.patched)
-        with self.assertRaisesRegex(ValueError, "partly patched: 1 of 5"):
-            anti_cheat.is_patched(output, base, SAVE_PATCHES, "save overlay")
+        self.assertEqual(SAVE_PATCHES[1:], anti_cheat.pending_patches(
+            output, base, SAVE_PATCHES, "save overlay"))
+
+    def test_a_disc_from_an_older_word_list_is_brought_up_to_date(self):
+        added_since = {0x003E2E88, 0x00410B78}
+        older = tuple(patch for patch in BATTLE_PATCHES
+                      if patch.address not in added_since)
+        self.assertEqual(19, len(older))
+        resource, _, _ = make_battle_resource()
+        for current in (BATTLE_PATCHES, ALL_BATTLE_PATCHES):
+            with self.subTest(words=len(current)):
+                old_disc = patch_battle_resource(resource, older).data
+                updated = patch_battle_resource(old_disc, current)
+                self.assertEqual(len(current) - len(older),
+                                 updated.change_count)
+                self.assertEqual(
+                    battle_overlay.read(
+                        patch_battle_resource(resource, current).data).output,
+                    battle_overlay.read(updated.data).output)
+
+    def test_an_unchanged_executable_still_reports_its_crc(self):
+        executable, _ = make_executable()
+        once = patch_executable(executable)
+        self.assertEqual(once.patched_crc,
+                         patch_executable(once.data).patched_crc)
 
     def test_a_foreign_word_is_named(self):
         from tools.scripts import anti_cheat
@@ -475,7 +498,8 @@ class AlreadyDisabledTests(unittest.TestCase):
         first = SAVE_PATCHES[0]
         struct.pack_into("<I", output, first.address - base, 0x12345678)
         with self.assertRaisesRegex(ValueError, "found 0x12345678"):
-            anti_cheat.is_patched(output, base, SAVE_PATCHES, "save overlay")
+            anti_cheat.pending_patches(output, base, SAVE_PATCHES,
+                                       "save overlay")
 
     def test_recovery_words_are_added_to_a_disc_built_without_them(self):
         from tools.scripts import anti_cheat
@@ -583,6 +607,9 @@ class CompleteBuildTests(unittest.TestCase):
             source_before = source.read_bytes()
 
             result = build_iso(source, output)
+            again = root / "patched-again.iso"
+            build_iso(output, again)
+            self.assertEqual(output.read_bytes(), again.read_bytes())
 
             self.assertEqual(
                 ("add-characters", "angel-slayer", "angel-slayer-passive",

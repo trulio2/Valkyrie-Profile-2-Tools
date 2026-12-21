@@ -47,10 +47,9 @@ class EquipEverythingResourceTests(unittest.TestCase):
         self.assertEqual(span, patch.wrapper_span)
         self.assertEqual(len(original), len(patch.data))
 
-    def test_rejects_an_already_patched_overlay(self):
+    def test_leaves_an_already_patched_overlay_alone(self):
         resource, _, _ = make_equip_resource(PATCHED_INSTRUCTION)
-        with self.assertRaisesRegex(ValueError, "already patched"):
-            patch_resource(resource)
+        self.assertEqual(resource, patch_resource(resource).data)
 
     def test_rejects_a_different_instruction_with_same_low_half(self):
         resource, _, _ = make_equip_resource(0xDEAD0129)

@@ -72,11 +72,12 @@ def patch_main_resource(resource):
     observed = tuple(_word(overlay.output, offset + index * 4)
                      for index in range(2))
     if observed == HOOK_PATCHED:
-        raise ValueError(
-            "Stop The Game From Removing Characters is already patched "
-            "in the main overlay"
+        return ComponentPatch(
+            resource, len(resource), "main overlay roster hook", 0,
+            overlay.stored_size, overlay.stored_size
         )
-    if observed != HOOK_ORIGINALS:
+    if any(word not in pair for word, pair in
+           zip(observed, zip(HOOK_ORIGINALS, HOOK_PATCHED))):
         raise ValueError(
             "roster hook validation failed at EE 0x%08X; expected %s, found %s"
             % (HOOK_ADDRESS,

@@ -7,6 +7,7 @@ import struct
 from typing import Optional
 
 from .. import elf, injected_code
+from .join_level_1 import ADD_CHARACTERS_LEVEL_OVERRIDES
 
 
 HOOK_ADDRESS = 0x0011F624
@@ -65,14 +66,21 @@ def _word(data, offset):
     return struct.unpack_from("<I", data, offset)[0]
 
 
+def _routine(data):
+    """The routine's words, keeping levels Join At Level 1 already set."""
+    words = list(INJECT_WORDS)
+    for address, _, replacement in ADD_CHARACTERS_LEVEL_OVERRIDES:
+        if elf.arena_bytes(data, address, 4) == struct.pack("<I", replacement):
+            words[(address - INJECT_ADDRESS) // 4] = replacement
+    return tuple(words)
+
+
 def patch_executable(data):
     """Install the Add Characters hook and recruitment routine in SLUS_214.52."""
     data = bytes(data)
     hook_offset = elf.file_offset_for_address(data, HOOK_ADDRESS, 4)
     observed = _word(data, hook_offset)
-    if observed == HOOK_PATCHED:
-        raise ValueError("Add Characters is already patched in the executable")
-    if observed != HOOK_ORIGINAL:
+    if observed not in (HOOK_ORIGINAL, HOOK_PATCHED):
         raise ValueError(
             "Add Characters hook validation failed at EE 0x%08X; "
             "expected 0x%08X, found 0x%08X"
@@ -80,7 +88,7 @@ def patch_executable(data):
         )
     inject_details = injected_code.patch_executable(
         data, "main executable Add Characters routine",
-        (injected_code.Write(INJECT_ADDRESS, INJECT_WORDS),),
+        (injected_code.Write(INJECT_ADDRESS, _routine(data)),),
     )
     intermediate = bytearray(inject_details.data)
     new_hook_offset = elf.file_offset_for_address(

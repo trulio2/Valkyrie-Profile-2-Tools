@@ -36,7 +36,6 @@ def _validate_base(output, load_address, owner):
 
 
 def _patch_words(output, load_address, label, patches, guards=()):
-    """Return an image with exact full-word conditions and writes applied."""
     _validate_base(output, load_address, label)
     offsets = tuple(address - load_address for address, _, _ in patches)
     if any(offset < 0 or offset + 4 > len(output) for offset in offsets):
@@ -46,16 +45,18 @@ def _patch_words(output, load_address, label, patches, guards=()):
     )
     originals = tuple(original for _, original, _ in patches)
     replacements = tuple(replacement for _, _, replacement in patches)
-    if observed == replacements:
-        raise ValueError("%s is already patched" % label)
-    if observed != originals:
+    if any(word not in pair for word, pair in
+           zip(observed, zip(originals, replacements))):
         raise ValueError(
             "%s target validation failed; expected %s, found %s"
             % (label,
                "/".join("0x%08X" % word for word in originals),
                "/".join("0x%08X" % word for word in observed))
         )
+    targets = {address for address, _, _ in patches}
     for address, expected in guards:
+        if address in targets:
+            continue
         offset = address - load_address
         if offset < 0 or offset + 4 > len(output):
             raise ValueError(
@@ -81,6 +82,11 @@ def patch_main(resource, label, patches, guards=()):
     output, offsets = _patch_words(
         old.output, main_overlay.LOAD_ADDRESS, label, patches, guards
     )
+    if output == old.output:
+        return ResourcePatch(
+            resource, len(resource), label, 0, offsets,
+            old.stored_size, old.stored_size,
+        )
     rebuilt, new_size = main_overlay.replace(resource, output)
     if main_overlay.read(rebuilt).output != output:
         raise ValueError("%s did not read back exactly" % label)
@@ -96,6 +102,11 @@ def patch_battle(resource, label, patches, guards=()):
     output, offsets = _patch_words(
         old.output, BATTLE_LOAD_ADDRESS, label, patches, guards
     )
+    if output == old.output:
+        return ResourcePatch(
+            resource, len(resource), label, 0, offsets,
+            old.stored_size, old.stored_size, old.stream_offset, old.item_span,
+        )
     rebuilt, new_size = battle_overlay.replace(resource, output)
     if battle_overlay.read(rebuilt).output != output:
         raise ValueError("%s did not read back exactly" % label)
@@ -111,6 +122,12 @@ def patch_menu(resource, resource_number, owner, mode, label, patches, guards=()
     output, offsets = _patch_words(
         old.output, 0x00495500, label, patches, guards
     )
+    if output == old.output:
+        return ResourcePatch(
+            resource, len(resource), label, 0, offsets,
+            old.stored_size, old.stored_size, old.stream_offset,
+            old.wrapper_span,
+        )
     rebuilt, new_size = menu_overlay.replace(
         resource, output, resource_number, owner, mode
     )
@@ -135,9 +152,8 @@ def patch_resource3_bytes(resource, label, patches):
     observed = tuple(old.output[offset] for offset in offsets)
     originals = tuple(original for _, original, _ in patches)
     replacements = tuple(replacement for _, _, replacement in patches)
-    if observed == replacements:
-        raise ValueError("%s is already patched" % label)
-    if observed != originals:
+    if any(byte not in pair for byte, pair in
+           zip(observed, zip(originals, replacements))):
         raise ValueError(
             "%s byte validation failed; expected %s, found %s"
             % (label,
@@ -148,6 +164,11 @@ def patch_resource3_bytes(resource, label, patches):
     for offset, replacement in zip(offsets, replacements):
         output[offset] = replacement
     output = bytes(output)
+    if output == old.output:
+        return ResourcePatch(
+            resource, len(resource), label, 0, offsets,
+            old.stored_size, old.stored_size, old.stream_offset,
+        )
     rebuilt, new_size = resource3_overlay.replace(resource, output)
     if resource3_overlay.read(rebuilt).output != output:
         raise ValueError("%s did not read back exactly" % label)
@@ -163,6 +184,11 @@ def patch_resource3_words(resource, label, patches, guards=()):
     output, offsets = _patch_words(
         old.output, resource3_overlay.LOAD_ADDRESS, label, patches, guards
     )
+    if output == old.output:
+        return ResourcePatch(
+            resource, len(resource), label, 0, offsets,
+            old.stored_size, old.stored_size, old.stream_offset,
+        )
     rebuilt, new_size = resource3_overlay.replace(resource, output)
     if resource3_overlay.read(rebuilt).output != output:
         raise ValueError("%s did not read back exactly" % label)
