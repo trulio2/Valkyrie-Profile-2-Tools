@@ -15,6 +15,7 @@ from . import movie
 from .layout import (
     JAPAN_BOOT, JAPANESE_AUDIO_TARGET_BOOTS, VOICE_SOURCE_BOOTS,
 )
+from ..ui.i18n import gigabytes, mark, message, tr
 from ..ui.page import TaskRunner, ToolPage
 from ..ui.theme import DARK, apply_dark_theme
 from ..ui.tk import (
@@ -28,19 +29,26 @@ COPY_LINE = re.compile(r"^copy:\s+(\d+)%")
 EXTRACT_LINE = re.compile(r"^extract: bank \d+ \((\d+)/(\d+)\)")
 IMPORT_LINE = re.compile(r"^repack: resource \d+ \((\d+)/(\d+)\)")
 RELEASE_LABELS = {
-    "en": "USA (English)", "jp": "Japan (Japanese)",
-    "pal-en": "Europe/Australia (English)", "fr": "France",
-    "de": "Germany", "it": "Italy", "es": "Spain",
+    "en": mark("USA (English)"), "jp": mark("Japan (Japanese)"),
+    "pal-en": mark("Europe/Australia (English)"), "fr": mark("France"),
+    "de": mark("Germany"), "it": mark("Italy"), "es": mark("Spain"),
 }
+FAILED = {"extract": mark("Extract failed"), "patch": mark("Patch failed"),
+          "Japanese audio import": mark("Japanese audio import failed")}
+FINISHED = {"extract": mark("Extract complete in {time}."),
+            "patch": mark("Patch complete in {time}."),
+            "Japanese audio import":
+                mark("Japanese audio import complete in {time}.")}
 
 
 class App(ToolPage):
     APP_NAME = APP_NAME
-    TITLE = SHORT_NAME
-    SUBTITLE = ("Extract voice lines, put replacement WAVs back, or create a "
-                "Japanese-audio ISO (more complete than the old 2011 UNDUB).")
-    READY = "Choose a disc image to begin."
-    CLOSE_WARNING = "A voice operation is still running. Close anyway?"
+    TITLE = mark("Voice Tool")
+    SUBTITLE = mark("Extract voice lines, put replacement WAVs back, or "
+                    "create a Japanese-audio ISO (more complete than the old "
+                    "2011 UNDUB).")
+    READY = mark("Choose a disc image to begin.")
+    CLOSE_WARNING = mark("A voice operation is still running. Close anyway?")
 
     def __init__(self, root, parent=None, on_busy_change=None):
         def text(value=""):
@@ -63,64 +71,64 @@ class App(ToolPage):
     def build_body(self, body):
         px = self._px
         extract_tab, patch_tab, undub_tab = self.tabs(
-            body, "Extract voices", "Patch voices", "Japanese audio / undub")
+            body, tr("Extract voices"), tr("Patch voices"),
+            tr("Japanese audio / undub"))
 
         def source_card(tab):
-            card = self.card(tab, "Disc image")
+            card = self.card(tab, tr("Disc image"))
             self.path_field(
-                card, "Source", self.source_var, self._pick_source,
-                "USA (English) or Japan (Japanese) "
-                "").frame.grid(
+                card, tr("Source"), self.source_var, self._pick_source,
+                tr("USA (English) or Japan (Japanese)")).frame.grid(
                 row=1, column=0, sticky="ew", pady=(px(12), 0))
             card.grid(row=0, column=0, sticky="ew")
 
         source_card(extract_tab)
-        extract = self.card(extract_tab, "Output")
+        extract = self.card(extract_tab, tr("Output"))
         self.path_field(
-            extract, "Voice folder", self.extract_root_var,
+            extract, tr("Voice folder"), self.extract_root_var,
             self._pick_extract_root,
-            "Creates en/ or jp/, grouped by known cutscene resource",
-            "Change…").frame.grid(
+            tr("Creates en/ or jp/, grouped by known cutscene resource"),
+            tr("Change…")).frame.grid(
             row=1, column=0, sticky="ew", pady=(px(12), 0))
         extract.grid(row=1, column=0, sticky="ew", pady=(px(14), 0))
 
         source_card(patch_tab)
-        patch = self.card(patch_tab, "Replacement voices")
+        patch = self.card(patch_tab, tr("Replacement voices"))
         patch.columnconfigure((0, 1), weight=1, uniform="patch")
         self.path_field(
-            patch, "WAV folder", self.voices_var,
+            patch, tr("WAV folder"), self.voices_var,
             self._pick_voices).frame.grid(
             row=1, column=0, sticky="new", pady=(px(12), 0))
         output = self.path_field(
-            patch, "Output folder", self.iso_output_var,
-            self._pick_iso_output, "", button="Change…")
+            patch, tr("Output folder"), self.iso_output_var,
+            self._pick_iso_output, "", button=tr("Change…"))
         output.frame.grid(row=1, column=1, sticky="new", padx=(px(20), 0),
                           pady=(px(12), 0))
         self.output_name = output.hint
         self.note(
-            patch, "USA cutscene WAVs can use the larger cached USA/Japanese "
-                   "slot; affected banks are rebuilt automatically.").grid(
+            patch, tr("USA cutscene WAVs can use the larger cached USA/Japanese "
+                      "slot; affected banks are rebuilt automatically.")).grid(
             row=2, column=0, columnspan=2, sticky="ew", pady=(px(2), px(6)))
         self.allow_overlong, _note = self.option(
-            patch, "Allow WAVs beyond available slots (trim their tails)",
+            patch, tr("Allow WAVs beyond available slots (trim their tails)"),
             self.allow_overlong_var)
         self.allow_overlong.grid(row=3, column=0, columnspan=2, sticky="w")
         self.v1_scope, _note = self.option(
-            patch, "V1 scope: cutscenes 0010–1389, Alicia and Lezard lines",
+            patch, tr("V1 scope: cutscenes 0010–1389, Alicia and Lezard lines"),
             self.v1_scope_var)
         self.v1_scope.grid(row=4, column=0, columnspan=2, sticky="w")
         patch.grid(row=1, column=0, sticky="ew", pady=(px(14), 0))
 
         sync = self.card(
-            patch_tab, "Movie WAV sync",
-            "Seconds · negative starts earlier · TAC values round to "
-            "21.333 ms frames")
+            patch_tab, tr("Movie WAV sync"),
+            tr("Seconds · negative starts earlier · TAC values round to "
+               "21.333 ms frames"))
         sync.columnconfigure(0, weight=1)
         row = ttk.Frame(sync, style="Surface.TFrame")
         row.grid(row=2, column=0, sticky="w", pady=(px(10), 0))
         for column, (entry, scene) in enumerate(
                 ((11, "0010"), (20, "1323"), (14, "1337"))):
-            self.caption(row, "Scene %s" % scene).grid(
+            self.caption(row, tr("Scene {scene}", scene=scene)).grid(
                 row=0, column=column, sticky="w", pady=(0, px(4)))
             self.lockable(ttk.Spinbox(
                 row, from_=-10.0, to=10.0, increment=movie.TAC_FRAME_SECONDS,
@@ -130,23 +138,23 @@ class App(ToolPage):
         sync.grid(row=2, column=0, sticky="ew", pady=(px(14), 0))
 
         target = self.card(
-            undub_tab, "Target and Japanese",
-            "Keeps the target release's text and creates a separate ISO. "
-            "Extracted WAV files are not required.")
+            undub_tab, tr("Target and Japanese"),
+            tr("Keeps the target release's text and creates a separate ISO. "
+               "Extracted WAV files are not required."))
         target.columnconfigure((0, 1), weight=1, uniform="undub")
         target.grid_slaves(row=1)[0].grid(columnspan=2)
         self.path_field(
-            target, "Target ISO", self.undub_base_var, self._pick_undub_base,
-            "USA, Europe/Australia, France, Germany, Italy or Spain",
+            target, tr("Target ISO"), self.undub_base_var, self._pick_undub_base,
+            tr("USA, Europe/Australia, France, Germany, Italy or Spain"),
         ).frame.grid(row=2, column=0, sticky="new", pady=(px(12), 0))
         self.path_field(
-            target, "Japanese ISO", self.japan_var, self._pick_japan,
-            "The original Japanese release").frame.grid(
+            target, tr("Japanese ISO"), self.japan_var, self._pick_japan,
+            tr("The original Japanese release")).frame.grid(
             row=2, column=1, sticky="new", padx=(px(20), 0),
             pady=(px(12), 0))
         output = self.path_field(
-            target, "Output folder", self.undub_output_var,
-            self._pick_undub_output, "", button="Change…")
+            target, tr("Output folder"), self.undub_output_var,
+            self._pick_undub_output, "", button=tr("Change…"))
         output.frame.grid(row=3, column=0, columnspan=2, sticky="ew",
                           pady=(px(10), 0))
         self.jp_output_name = output.hint
@@ -160,14 +168,15 @@ class App(ToolPage):
     def build_actions(self, bar):
         self.extract_btn, self.patch_btn, self.import_btn = (
             self.tab_actions(
-                bar, ("Extract every voice", self._start_extract),
-                ("Patch ISO", self._start_patch),
-                ("Create Japanese-audio ISO", self._start_import)))
+                bar, (tr("Extract every voice"), self._start_extract),
+                (tr("Patch ISO"), self._start_patch),
+                (tr("Create Japanese-audio ISO"), self._start_import)))
 
     def _pick_source(self):
         path = filedialog.askopenfilename(
-            title="Select the USA or Japanese Valkyrie Profile 2 ISO",
-            filetypes=[("Disc images", "*.iso"), ("All files", "*.*")]
+            title=tr("Select the USA or Japanese Valkyrie Profile 2 ISO"),
+            filetypes=[(tr("Disc images"), "*.iso"),
+                       (tr("All files"), "*.*")]
         )
         if not path:
             return
@@ -175,89 +184,92 @@ class App(ToolPage):
         try:
             region, boot = describe_disc(path)
         except ValueError as exc:
-            self.status_var.set("Unsupported disc image.")
-            self.detail_var.set(str(exc))
-            messagebox.showerror("Unexpected disc image", str(exc))
+            self.status_var.set(tr("Unsupported disc image."))
+            self.detail_var.set(message(exc))
+            messagebox.showerror(tr("Unexpected disc image"), message(exc))
         else:
             if boot not in VOICE_SOURCE_BOOTS:
                 messagebox.showerror(
-                    "USA or Japanese ISO required",
-                    "The Voice WAVs tab currently supports the USA and "
-                    "Japanese releases. Use PAL images on the Japanese "
-                    "Audio / Undub tab.",
+                    tr("USA or Japanese ISO required"),
+                    tr("The Voice WAVs tab currently supports the USA and "
+                       "Japanese releases. Use PAL images on the Japanese "
+                       "Audio / Undub tab."),
                 )
                 self.source_var.set("")
                 return
-            label = RELEASE_LABELS[region]
-            self.status_var.set("%s voice source recognised." % label)
-            self.detail_var.set("%s · %.2f GB" % (
-                boot, Path(path).stat().st_size / (1 << 30)
-            ))
+            label = tr(RELEASE_LABELS[region])
+            self.status_var.set(
+                tr("{release} voice source recognised.", release=label))
+            self.detail_var.set("%s · %s" % (
+                boot, gigabytes(Path(path).stat().st_size)))
 
     def _pick_undub_base(self):
         path = filedialog.askopenfilename(
-            title="Select a USA or PAL Valkyrie Profile 2 ISO",
-            filetypes=[("Disc images", "*.iso"), ("All files", "*.*")],
+            title=tr("Select a USA or PAL Valkyrie Profile 2 ISO"),
+            filetypes=[(tr("Disc images"), "*.iso"),
+                       (tr("All files"), "*.*")],
         )
         if not path:
             return
         try:
             release, boot = describe_disc(path)
         except ValueError as exc:
-            messagebox.showerror("Unexpected disc image", str(exc))
+            messagebox.showerror(tr("Unexpected disc image"), message(exc))
             return
         if boot not in JAPANESE_AUDIO_TARGET_BOOTS:
             messagebox.showerror(
-                "Target ISO required",
-                "Choose a supported USA or PAL Valkyrie Profile 2 ISO.",
+                tr("Target ISO required"),
+                tr("Choose a supported USA or PAL Valkyrie Profile 2 ISO."),
             )
             return
         self.undub_base_var.set(path)
-        self.status_var.set("%s target recognised." % RELEASE_LABELS[release])
-        self.detail_var.set("%s · %.2f GB" % (
-            boot, Path(path).stat().st_size / (1 << 30)
-        ))
+        self.status_var.set(tr(
+            "{release} target recognised.",
+            release=tr(RELEASE_LABELS[release])))
+        self.detail_var.set("%s · %s" % (
+            boot, gigabytes(Path(path).stat().st_size)))
 
     def _pick_extract_root(self):
-        path = filedialog.askdirectory(title="Where should en/ or jp/ be created?")
+        path = filedialog.askdirectory(title=tr("Where should en/ or jp/ be created?"))
         if path:
             self.extract_root_var.set(path)
 
     def _pick_voices(self):
         path = filedialog.askdirectory(
-            title="Select a folder of replacement WAV files"
+            title=tr("Select a folder of replacement WAV files")
         )
         if path:
             self.voices_var.set(path)
 
     def _pick_japan(self):
         path = filedialog.askopenfilename(
-            title="Select the Japanese Valkyrie Profile 2 ISO",
-            filetypes=[("Disc images", "*.iso"), ("All files", "*.*")],
+            title=tr("Select the Japanese Valkyrie Profile 2 ISO"),
+            filetypes=[(tr("Disc images"), "*.iso"),
+                       (tr("All files"), "*.*")],
         )
         if not path:
             return
         try:
             region, _boot = describe_disc(path)
         except ValueError as exc:
-            messagebox.showerror("Unexpected disc image", str(exc))
+            messagebox.showerror(tr("Unexpected disc image"), message(exc))
             return
         if _boot != JAPAN_BOOT:
             messagebox.showerror(
-                "Japanese ISO required",
-                "Choose the original Japanese Valkyrie Profile 2 ISO.",
+                tr("Japanese ISO required"),
+                tr("Choose the original Japanese Valkyrie Profile 2 ISO."),
             )
             return
         self.japan_var.set(path)
 
     def _pick_iso_output(self):
-        path = filedialog.askdirectory(title="Where should the patched ISO be written?")
+        path = filedialog.askdirectory(title=tr("Where should the patched ISO be written?"))
         if path:
             self.iso_output_var.set(path)
 
     def _pick_undub_output(self):
         path = filedialog.askdirectory(
-            title="Where should the Japanese-audio ISO be written?"
+            title=tr("Where should the Japanese-audio ISO be written?")
         )
         if path:
             self.undub_output_var.set(path)
@@ -267,7 +279,8 @@ class App(ToolPage):
         folder = self.iso_output_var.get().strip()
         if source and folder:
             self.output_name.configure(
-                text="Writes %s" % (Path(folder) / default_patch_output(source).name).name
+                text=tr("Writes {name}",
+                        name=default_patch_output(source).name)
             )
         else:
             self.output_name.configure(text="")
@@ -276,27 +289,29 @@ class App(ToolPage):
         undub_folder = self.undub_output_var.get().strip()
         if target and undub_folder:
             self.jp_output_name.configure(
-                text="Writes %s" % default_japanese_audio_output(target).name
+                text=tr("Writes {name}",
+                        name=default_japanese_audio_output(target).name)
             )
         else:
             self.jp_output_name.configure(
-                text="Choose a target ISO to see the output name"
+                text=tr("Choose a target ISO to see the output name")
             )
 
     def _validated_source(self):
         raw = self.source_var.get().strip()
         if not raw:
-            messagebox.showinfo("Pick an ISO", "Choose the USA or Japanese ISO first.")
+            messagebox.showinfo(
+                tr("Pick an ISO"), tr("Choose the USA or Japanese ISO first."))
             return None
         try:
             _region, boot = describe_disc(raw)
         except ValueError as exc:
-            messagebox.showerror("Unusable image", str(exc))
+            messagebox.showerror(tr("Unusable image"), message(exc))
             return None
         if boot not in VOICE_SOURCE_BOOTS:
             messagebox.showerror(
-                "USA or Japanese ISO required",
-                "Use a USA or Japanese ISO for extracted WAV operations.",
+                tr("USA or Japanese ISO required"),
+                tr("Use a USA or Japanese ISO for extracted WAV operations."),
             )
             return None
         return Path(raw)
@@ -305,18 +320,19 @@ class App(ToolPage):
         raw = self.undub_base_var.get().strip()
         if not raw:
             messagebox.showinfo(
-                "Pick a target ISO", "Choose a supported USA or PAL ISO first."
+                tr("Pick a target ISO"),
+                tr("Choose a supported USA or PAL ISO first.")
             )
             return None
         try:
             _release, boot = describe_disc(raw)
         except ValueError as exc:
-            messagebox.showerror("Unusable image", str(exc))
+            messagebox.showerror(tr("Unusable image"), message(exc))
             return None
         if boot not in JAPANESE_AUDIO_TARGET_BOOTS:
             messagebox.showerror(
-                "Target ISO required",
-                "Choose a supported USA or PAL Valkyrie Profile 2 ISO.",
+                tr("Target ISO required"),
+                tr("Choose a supported USA or PAL Valkyrie Profile 2 ISO."),
             )
             return None
         return Path(raw)
@@ -339,12 +355,13 @@ class App(ToolPage):
             return
         if (root / region).exists():
             messagebox.showerror(
-                "Output already exists",
-                "Move or remove this existing extraction first:\n%s" % (root / region),
+                tr("Output already exists"),
+                tr("Move or remove this existing extraction first:\n{path}",
+                   path=root / region),
             )
             return
-        self.status_var.set("Extracting every voice line…")
-        self.detail_var.set("Output: %s" % (root / region))
+        self.status_var.set(tr("Extracting every voice line…"))
+        self.detail_var.set(tr("Output: {path}", path=root / region))
         self._begin("extract", extract_voices, source, root)
 
     def _start_patch(self):
@@ -356,7 +373,8 @@ class App(ToolPage):
         voices = Path(self.voices_var.get().strip())
         if not voices.is_dir():
             messagebox.showinfo(
-                "Pick voice files", "Choose the folder containing replacement WAVs."
+                tr("Pick voice files"),
+                tr("Choose the folder containing replacement WAVs.")
             )
             return
         try:
@@ -370,7 +388,7 @@ class App(ToolPage):
             for seconds in movie_sync.values():
                 movie.tac_sync_frames(seconds)
         except ValueError as exc:
-            messagebox.showerror("Movie WAV sync", str(exc))
+            messagebox.showerror(tr("Movie WAV sync"), message(exc))
             return
         folder = Path(
             self.iso_output_var.get().strip()
@@ -379,19 +397,21 @@ class App(ToolPage):
         try:
             folder.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
-            messagebox.showerror("Output folder", str(exc))
+            messagebox.showerror(tr("Output folder"), str(exc))
             return
         output = folder / default_patch_output(source).name
         if output.exists():
             if not messagebox.askyesno(
-                    "Overwrite?", "Output already exists:\n%s\n\nReplace it?" % output):
+                    tr("Overwrite?"),
+                    tr("Output already exists:\n{path}\n\nReplace it?",
+                       path=output)):
                 return
             try:
                 output.unlink()
             except OSError as exc:
-                messagebox.showerror("Output folder", str(exc))
+                messagebox.showerror(tr("Output folder"), str(exc))
                 return
-        self.status_var.set("Reading and encoding replacement voices…")
+        self.status_var.set(tr("Reading and encoding replacement voices…"))
         self.detail_var.set(str(voices))
         self._begin(
             "patch", patch_iso, source, voices, output,
@@ -410,12 +430,12 @@ class App(ToolPage):
         try:
             _donor_region, donor_boot = describe_disc(japan)
         except (OSError, ValueError) as exc:
-            messagebox.showerror("Japanese ISO required", str(exc))
+            messagebox.showerror(tr("Japanese ISO required"), message(exc))
             return
         if donor_boot != JAPAN_BOOT:
             messagebox.showerror(
-                "Japanese ISO required",
-                "Choose the original Japanese Valkyrie Profile 2 ISO.",
+                tr("Japanese ISO required"),
+                tr("Choose the original Japanese Valkyrie Profile 2 ISO."),
             )
             return
         folder = Path(
@@ -425,20 +445,21 @@ class App(ToolPage):
         try:
             folder.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
-            messagebox.showerror("Output folder", str(exc))
+            messagebox.showerror(tr("Output folder"), str(exc))
             return
         output = folder / default_japanese_audio_output(source).name
         if output.exists():
             if not messagebox.askyesno(
-                    "Overwrite?", "Output already exists:\n%s\n\nReplace it?"
-                    % output):
+                    tr("Overwrite?"),
+                    tr("Output already exists:\n{path}\n\nReplace it?",
+                       path=output)):
                 return
             try:
                 output.unlink()
             except OSError as exc:
-                messagebox.showerror("Output folder", str(exc))
+                messagebox.showerror(tr("Output folder"), str(exc))
                 return
-        self.status_var.set("Creating the Japanese-audio edition…")
+        self.status_var.set(tr("Creating the Japanese-audio edition…"))
         self.detail_var.set(str(japan))
         self._begin(
             "Japanese audio import", import_japanese_audio,
@@ -452,32 +473,33 @@ class App(ToolPage):
         if copied:
             percent = int(copied.group(1))
             self.progress.configure(value=percent * 0.9)
-            self.status_var.set("Copying source ISO… %d%%" % percent)
+            self.status_var.set(
+                tr("Copying source ISO… {percent}%", percent=percent))
         elif extracted:
             current, total = map(int, extracted.groups())
             self.progress.configure(value=current * 100 / total)
             self.status_var.set(
-                "Extracting voice banks… %d/%d" % (current, total))
+                tr("Extracting voice banks… {current}/{total}",
+                   current=current, total=total))
         elif imported:
             current, total = map(int, imported.groups())
             self.progress.configure(value=90 + current * 5 / total)
             self.status_var.set(
-                "Repacking the complete game archive… %d/%d"
-                % (current, total))
+                tr("Repacking the complete game archive… {current}/{total}",
+                   current=current, total=total))
         elif line.startswith("write:"):
             self.progress.configure(value=92)
-            self.status_var.set("Writing replacement voices…")
+            self.status_var.set(tr("Writing replacement voices…"))
         elif line.startswith("verify:"):
             self.progress.configure(value=96)
-            self.status_var.set("Verifying every rebuilt resource…")
-        self.detail_var.set("%s elapsed" % self.elapsed())
+            self.status_var.set(tr("Verifying every rebuilt resource…"))
+        self.detail_var.set(tr("{time} elapsed", time=self.elapsed()))
 
     def _on_done(self, kind, result, error):
         self.set_busy(False)
-        title = kind[0].upper() + kind[1:]
         if error is not None:
-            self.fail("%s failed" % title, error)
+            self.fail(tr(FAILED[kind]), error)
             return
         self._append_log("=== done ===\n")
-        self.finish("%s complete in %s." % (title, self.elapsed()),
+        self.finish(tr(FINISHED[kind], time=self.elapsed()),
                     result.output)

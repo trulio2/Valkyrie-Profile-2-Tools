@@ -10,7 +10,7 @@ export default function Translation() {
 
   return (
     <ToolPage data={translationService.getTranslationData()}>
-      <Patcher tool="translation" action="Create translated ISO" />
+      <Patcher tool="translation" action="pages.translation.action" />
     </ToolPage>
   )
 }

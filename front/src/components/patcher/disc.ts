@@ -1,23 +1,35 @@
+import type { Locale } from '@/types'
+import { type Message, toMessage } from '@/utils'
+
 type SavePicker = (options: {
   suggestedName: string
   types: { description: string; accept: Record<string, string[]> }[]
 }) => Promise<FileSystemFileHandle>
 
-export type Status = { text: string; kind?: 'error' | 'success' }
+export type Status = Message & { kind?: 'error' | 'success' }
 
 const savePicker = (window as unknown as { showSaveFilePicker?: SavePicker })
   .showSaveFilePicker
 
-export function megabytes(bytes: number): string {
-  return `${(bytes / 1e6).toLocaleString(undefined, { maximumFractionDigits: 1 })} MB`
+export function errorStatus(error: unknown): Status {
+  return { ...toMessage(error), kind: 'error' }
 }
 
-export function gigabytes(bytes: number): string {
-  return `${(bytes / 1e9).toLocaleString(undefined, { maximumFractionDigits: 1 })} GB`
+export function percentOf(done: number, total: number): number {
+  return Math.floor((total ? done / total : 0) * 100)
+}
+
+export function megabytes(bytes: number, locale: Locale): string {
+  return `${(bytes / 1e6).toLocaleString(locale, { maximumFractionDigits: 1 })} MB`
+}
+
+export function gigabytes(bytes: number, locale: Locale): string {
+  return `${(bytes / 1e9).toLocaleString(locale, { maximumFractionDigits: 1 })} GB`
 }
 
 export async function chooseSaveHandle(
-  suggestedName: string
+  suggestedName: string,
+  description: string
 ): Promise<FileSystemFileHandle | null | undefined> {
   if (!savePicker) return null
   try {
@@ -25,7 +37,7 @@ export async function chooseSaveHandle(
       suggestedName,
       types: [
         {
-          description: 'Disc image',
+          description,
           accept: { 'application/octet-stream': ['.iso'] }
         }
       ]

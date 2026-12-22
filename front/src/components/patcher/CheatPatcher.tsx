@@ -1,11 +1,20 @@
 import { useEffect, useState } from 'react'
 import DiscDrop from './DiscDrop'
+import PatchStatus from './PatchStatus'
 import RunElsewhere from './RunElsewhere'
-import { chooseSaveHandle, saveBlob, type Status } from './disc'
+import {
+  chooseSaveHandle,
+  errorStatus,
+  percentOf,
+  saveBlob,
+  type Status
+} from './disc'
 import { claimRun, releaseRun, runStore, usePanelState } from './run.store'
 import IoC from '@/modules/ioc'
+import useLocale from '@/modules/services/locale/useLocale'
 import {
   type CheatCatalog,
+  type CheatEntry,
   type ICheatsService,
   type IPatchService,
   SERVICES
@@ -18,6 +27,7 @@ function outputName(file: File): string {
 }
 
 export default function CheatPatcher() {
+  const { locale, t } = useLocale()
   const cheatsService = IoC.getOrCreateInstance<ICheatsService>(SERVICES.CHEATS)
   const patchService = IoC.getOrCreateInstance<IPatchService>(SERVICES.PATCH)
 
@@ -50,24 +60,30 @@ export default function CheatPatcher() {
       .then(setCatalog)
       .catch((error: Error) => {
         setCatalog(null)
-        setStatus({ text: error.message, kind: 'error' })
+        setStatus(errorStatus(error))
       })
   }, [cheatsService, setStatus])
 
   if (catalog === undefined) {
-    return <div className="spinner" role="status" aria-label="Loading"></div>
+    return (
+      <div
+        className="spinner"
+        role="status"
+        aria-label={t('pages.loading')}
+      ></div>
+    )
   }
   if (catalog === null) {
     return status ? (
-      <p className="patch-status error">{status.text}</p>
+      <PatchStatus status={status} progress={null} />
     ) : (
-      <p className="patch-status">
-        The cheat patcher has not been published yet.
-      </p>
+      <p className="patch-status">{t('components.cheatPatcher.none')}</p>
     )
   }
 
   const antiCheat = catalog.antiCheat
+  const textOf = (cheat: CheatEntry) =>
+    catalog.translations?.[locale]?.[cheat.name] ?? cheat
   const chosen = picked ?? new Set([antiCheat])
   const needsAntiCheat = catalog.cheats.find(
     (cheat) => cheat.requiresAntiCheat && chosen.has(cheat.name)
@@ -92,7 +108,10 @@ export default function CheatPatcher() {
   async function create() {
     if (!file || !selected.size) return
     const name = outputName(file)
-    const handle = await chooseSaveHandle(name)
+    const handle = await chooseSaveHandle(
+      name,
+      t('components.patcher.discImage')
+    )
     if (handle === undefined || !claimRun(TOOL)) return
     setProgress(null)
     try {
@@ -102,13 +121,7 @@ export default function CheatPatcher() {
           .map((cheat) => cheat.name)
           .filter((cheat) => selected.has(cheat)),
         selected.has(antiCheat) && corruptSave,
-        (message) =>
-          setStatus({
-            text: message.replace(
-              /^patch: reading and rebuilding /,
-              'Applying '
-            )
-          })
+        (text, values) => setStatus({ text, values })
       )
       const blob = await patchService.writeTarget(
         file,
@@ -118,22 +131,21 @@ export default function CheatPatcher() {
         (done, total) => {
           setProgress(total ? done / total : 0)
           setStatus({
-            text: `Writing the ISO… ${Math.floor((total ? done / total : 0) * 100)}%`
+            text: 'components.cheatPatcher.writing',
+            values: { percent: percentOf(done, total) }
           })
         }
       )
       if (blob) saveBlob(name, blob)
       setStatus({
-        text: `Done: ${plan.patches.length} cheat(s) applied. ${
-          blob ? `Your browser is saving ${name}.` : `${name} is saved.`
-        }`,
+        text: blob
+          ? 'components.cheatPatcher.saving'
+          : 'components.cheatPatcher.saved',
+        values: { count: plan.patches.length, name },
         kind: 'success'
       })
     } catch (error) {
-      setStatus({
-        text: error instanceof Error ? error.message : String(error),
-        kind: 'error'
-      })
+      setStatus(errorStatus(error))
     } finally {
       setProgress(null)
       releaseRun(TOOL)
@@ -154,7 +166,11 @@ export default function CheatPatcher() {
       <fieldset className="patch-options" disabled={busy}>
         <p className="cheat-actions">
           <button type="button" className="btn" onClick={toggleAll}>
-            {anyCheat ? 'Disable all cheats' : 'Enable all cheats'}
+            {t(
+              anyCheat
+                ? 'components.cheatPatcher.disableAll'
+                : 'components.cheatPatcher.enableAll'
+            )}
           </button>
         </p>
         {catalog.cheats.map((cheat) => {
@@ -168,11 +184,13 @@ export default function CheatPatcher() {
                 onChange={(event) => toggle(cheat.name, event.target.checked)}
               />
               <span>
-                <strong>{cheat.title}</strong>
+                <strong>{textOf(cheat).title}</strong>
                 <small>
                   {locked
-                    ? `${needsAntiCheat!.title} needs it, so it stays on.`
-                    : cheat.summary}
+                    ? t('components.cheatPatcher.locked', {
+                        name: textOf(needsAntiCheat!).title
+                      })
+                    : textOf(cheat).summary}
                 </small>
               </span>
             </label>
@@ -186,11 +204,10 @@ export default function CheatPatcher() {
               onChange={(event) => setCorruptSave(event.target.checked)}
             />
             <span>
-              <strong>Corrupt-save</strong>
-              <small>
-                Off for an OPL build; on keeps the corrupted-save and
-                memory-card recovery words.
-              </small>
+              <strong>
+                {t('components.patcher.options.corrupt-save.label')}
+              </strong>
+              <small>{t('components.patcher.options.corrupt-save.note')}</small>
             </span>
           </label>
         )}
@@ -203,22 +220,12 @@ export default function CheatPatcher() {
           disabled={!file || !anyCheat || running !== null}
           onClick={create}
         >
-          Create ISO with cheats
+          {t('components.cheatPatcher.action')}
         </button>
       </p>
       <RunElsewhere tool={TOOL} />
 
-      {progress !== null && (
-        <progress className="patch-progress" value={progress} />
-      )}
-      {status && (
-        <p
-          className={`patch-status${status.kind ? ` ${status.kind}` : ''}`}
-          role="status"
-        >
-          {status.text}
-        </p>
-      )}
+      <PatchStatus status={status} progress={progress} />
     </div>
   )
 }

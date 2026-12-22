@@ -4,7 +4,9 @@
 """Command-line interface for the VP2 cheat patcher."""
 
 import argparse
+import json
 import sys
+from pathlib import Path
 
 from tools.cheat_patcher.cheats import (
     add_characters,
@@ -101,7 +103,12 @@ def main(argv=None):
         return self_check()
     if args.web_bundle:
         from tools.cheat_patcher import web
+        from tools.ui.i18n import cheat_translations
         bundle, count = web.write_bundle(args.web_bundle)
+        listing = Path(args.web_bundle, web.CATALOG)
+        cheats = json.loads(listing.read_text(encoding="utf-8"))
+        cheats["translations"] = cheat_translations()
+        listing.write_text(json.dumps(cheats, indent=2), encoding="utf-8")
         print("wrote %s (%d module(s))" % (bundle, count))
         return 0
     if args.source is None:

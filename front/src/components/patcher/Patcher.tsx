@@ -1,42 +1,39 @@
 import { useEffect, useState } from 'react'
 import DiscDrop from './DiscDrop'
+import PatchStatus from './PatchStatus'
 import RunElsewhere from './RunElsewhere'
 import {
   chooseSaveHandle,
+  errorStatus,
   gigabytes,
   megabytes,
+  percentOf,
   saveBlob,
   type Status
 } from './disc'
 import { claimRun, releaseRun, runStore, usePanelState } from './run.store'
 import IoC from '@/modules/ioc'
+import useLocale from '@/modules/services/locale/useLocale'
 import {
   type IPatchService,
+  type Locale,
+  type MessageValues,
   type PatchEntry,
   type PatchManifest,
   type PatchSource,
   SERVICES
 } from '@/types'
+import { detectLocale, MessageError } from '@/utils'
 
-const OPTION_TEXT: Record<string, { label: string; note: string }> = {
-  'glyph-draw': {
-    label: 'Glyph textures',
-    note: 'Draws each letter as its own texture, so PCSX2 can replace the text with high-resolution textures.'
-  },
-  'corrupt-save': {
-    label: 'Corrupt-save',
-    note: 'Off for an OPL build; on keeps the corrupted-save and memory-card recovery words.'
-  }
-}
+const UNSUPPORTED = 'components.patcher.unsupported'
+const OPTIONS = 'components.patcher.options'
+const KNOWN_OPTIONS = ['glyph-draw', 'corrupt-save']
 
-function sizes(sources: PatchSource[]): string {
-  return sources
-    .map((source) => `${source.name} (${source.size.toLocaleString()} bytes)`)
-    .join(', ')
-}
-
-function preferredPatch(patches: PatchEntry[]): number {
-  const wanted = navigator.languages.map((language) => language.toLowerCase())
+function preferredPatch(patches: PatchEntry[], locale: Locale): number {
+  const browser = navigator.languages
+  const wanted = (
+    locale === detectLocale(browser) ? browser : [locale, ...browser]
+  ).map((language) => language.toLowerCase())
   for (const language of wanted) {
     const exact = patches.findIndex(
       (patch) => patch.language.toLowerCase() === language
@@ -59,6 +56,7 @@ type PatcherProps = {
 }
 
 export default function Patcher({ tool, action }: PatcherProps) {
+  const { locale, t } = useLocale()
   const patchService = IoC.getOrCreateInstance<IPatchService>(SERVICES.PATCH)
 
   const [patches, setPatches] = useState<PatchEntry[] | null>(null)
@@ -86,7 +84,7 @@ export default function Patcher({ tool, action }: PatcherProps) {
   const running = runStore((state) => state.running)
   const busy = running === tool
 
-  const current = selected ?? (patches ? preferredPatch(patches) : 0)
+  const current = selected ?? (patches ? preferredPatch(patches, locale) : 0)
   const entry = patches?.[current]
   const manifest =
     loaded && loaded.path === entry?.path ? loaded.manifest : null
@@ -107,7 +105,7 @@ export default function Patcher({ tool, action }: PatcherProps) {
       )
       .catch((error: Error) => {
         setPatches([])
-        setStatus({ text: error.message, kind: 'error' })
+        setStatus(errorStatus(error))
       })
   }, [patchService, tool, setStatus])
 
@@ -117,10 +115,7 @@ export default function Patcher({ tool, action }: PatcherProps) {
     patchService
       .getManifest(entry)
       .then((manifest) => current && setLoaded({ path: entry.path, manifest }))
-      .catch(
-        (error: Error) =>
-          current && setStatus({ text: error.message, kind: 'error' })
-      )
+      .catch((error: Error) => current && setStatus(errorStatus(error)))
     return () => {
       current = false
     }
@@ -131,66 +126,75 @@ export default function Patcher({ tool, action }: PatcherProps) {
     setStatus(null)
   }
 
-  function track(label: string) {
+  function sizes(sources: PatchSource[]): string {
+    return sources
+      .map((source) =>
+        t('components.patcher.supportedSource', {
+          name: source.name,
+          size: source.size.toLocaleString(locale)
+        })
+      )
+      .join(', ')
+  }
+
+  function track(text: string, values?: MessageValues) {
     return (done: number, total: number) => {
       setProgress(total ? done / total : 0)
       setStatus({
-        text: `${label} ${Math.floor((total ? done / total : 0) * 100)}%`
+        text,
+        values: { ...values, percent: percentOf(done, total) }
       })
     }
   }
 
   async function create() {
     if (!file || !manifest || !entry) return
-    const unsupported = `This disc image is not one this patch supports. Supported: ${sizes(
-      manifest.sources
-    )}. An image with cheats or other changes can only be patched with the desktop tool.`
+    const unsupported = new MessageError(UNSUPPORTED)
     const candidates = manifest.sources.filter(
       (source) => source.size === file.size
     )
     if (!candidates.length) {
-      setStatus({ text: unsupported, kind: 'error' })
+      setStatus(errorStatus(unsupported))
       return
     }
-    const handle = await chooseSaveHandle(manifest.outputName)
+    const handle = await chooseSaveHandle(
+      manifest.outputName,
+      t('components.patcher.discImage')
+    )
     if (handle === undefined || !claimRun(tool)) return
     try {
       const hash = await patchService.hashFile(
         file,
-        track('Step 1 of 3: checking your disc image…')
+        track('components.patcher.checking')
       )
       const source = candidates.find((candidate) => candidate.sha256 === hash)
-      if (!source) throw new Error(unsupported)
+      if (!source) throw unsupported
       const variant = source.variants.find((candidate) =>
         Object.entries(choices).every(
           ([id, on]) => candidate.options[id] === on
         )
       )
-      if (!variant) throw new Error('The patch has no build for these options.')
+      if (!variant) throw new MessageError('errors.noVariant')
       const data = await patchService.getData(
         entry,
         source,
-        track(`Step 2 of 3: downloading the patch for ${source.name}…`)
+        track('components.patcher.downloading', { name: source.name })
       )
       const blob = await patchService.writeTarget(
         file,
         data,
         variant,
         handle,
-        track('Step 3 of 3: writing the ISO…')
+        track('components.patcher.writing')
       )
       if (blob) saveBlob(manifest.outputName, blob)
       setStatus({
-        text: blob
-          ? `Done. Your browser is saving ${manifest.outputName}.`
-          : `Done. ${manifest.outputName} is saved and verified.`,
+        text: blob ? 'components.patcher.saving' : 'components.patcher.saved',
+        values: { name: manifest.outputName },
         kind: 'success'
       })
     } catch (error) {
-      setStatus({
-        text: error instanceof Error ? error.message : String(error),
-        kind: 'error'
-      })
+      setStatus(errorStatus(error))
     } finally {
       setProgress(null)
       releaseRun(tool)
@@ -198,13 +202,19 @@ export default function Patcher({ tool, action }: PatcherProps) {
   }
 
   if (patches === null) {
-    return <div className="spinner" role="status" aria-label="Loading"></div>
+    return (
+      <div
+        className="spinner"
+        role="status"
+        aria-label={t('pages.loading')}
+      ></div>
+    )
   }
 
   return (
     <div className="patcher">
       {patches.length === 0 && !status && (
-        <p className="patch-status">No patch has been published yet.</p>
+        <p className="patch-status">{t('components.patcher.none')}</p>
       )}
 
       {entry && (
@@ -212,7 +222,7 @@ export default function Patcher({ tool, action }: PatcherProps) {
           <dl className="patch-facts">
             {entry.language ? (
               <>
-                <dt>Language</dt>
+                <dt>{t('components.patcher.language')}</dt>
                 <dd>
                   {patches.length > 1 ? (
                     <select
@@ -231,43 +241,51 @@ export default function Patcher({ tool, action }: PatcherProps) {
                   ) : (
                     entry.label
                   )}
-                  {entry.version && ` · version ${entry.version}`}
+                  {entry.version &&
+                    ` · ${t('components.patcher.versionNote', { version: entry.version })}`}
                 </dd>
               </>
             ) : (
               entry.version && (
                 <>
-                  <dt>Version</dt>
+                  <dt>{t('components.patcher.version')}</dt>
                   <dd>{entry.version}</dd>
                 </>
               )
             )}
-            <dt>Disc image</dt>
+            <dt>{t('components.patcher.discImage')}</dt>
             <dd>
-              Valkyrie Profile 2: Silmeria (SLUS-21452), one of:
+              {t('components.patcher.discNote')}
               {manifest && (
                 <ul className="patch-sources">
                   {manifest.sources.map((source) => (
                     <li key={source.sha256}>
-                      {source.name}, {source.size.toLocaleString()} bytes
+                      {t('components.patcher.source', {
+                        name: source.name,
+                        size: source.size.toLocaleString(locale)
+                      })}
                     </li>
                   ))}
                 </ul>
               )}
             </dd>
-            <dt>Download</dt>
-            <dd>up to {megabytes(entry.download)}</dd>
-            <dt>Disk space</dt>
-            <dd>{gigabytes(entry.outputSize)} for the new ISO</dd>
+            <dt>{t('components.patcher.download')}</dt>
+            <dd>
+              {t('components.patcher.downloadSize', {
+                size: megabytes(entry.download, locale)
+              })}
+            </dd>
+            <dt>{t('components.patcher.diskSpace')}</dt>
+            <dd>
+              {t('components.patcher.diskSpaceSize', {
+                size: gigabytes(entry.outputSize, locale)
+              })}
+            </dd>
           </dl>
 
           <ul className="tool-bullets">
-            <li>Use Chrome or Edge.</li>
-            <li>
-              Checking and writing a disc image takes a few minutes. Keep this
-              browser tab open until it finishes; other pages of this site are
-              fine.
-            </li>
+            <li>{t('components.patcher.browser')}</li>
+            <li>{t('components.patcher.keepOpen')}</li>
           </ul>
 
           <DiscDrop file={file} busy={busy} onChoose={choose} />
@@ -288,10 +306,12 @@ export default function Patcher({ tool, action }: PatcherProps) {
                   />
                   <span>
                     <strong>
-                      {OPTION_TEXT[option.id]?.label ?? option.id}
+                      {KNOWN_OPTIONS.includes(option.id)
+                        ? t(`${OPTIONS}.${option.id}.label`)
+                        : option.id}
                     </strong>
-                    {OPTION_TEXT[option.id] && (
-                      <small>{OPTION_TEXT[option.id].note}</small>
+                    {KNOWN_OPTIONS.includes(option.id) && (
+                      <small>{t(`${OPTIONS}.${option.id}.note`)}</small>
                     )}
                   </span>
                 </label>
@@ -306,24 +326,21 @@ export default function Patcher({ tool, action }: PatcherProps) {
               disabled={!file || !manifest || running !== null}
               onClick={create}
             >
-              {action}
+              {t(action)}
             </button>
           </p>
           <RunElsewhere tool={tool} />
         </>
       )}
 
-      {progress !== null && (
-        <progress className="patch-progress" value={progress} />
-      )}
-      {status && (
-        <p
-          className={`patch-status${status.kind ? ` ${status.kind}` : ''}`}
-          role="status"
-        >
-          {status.text}
-        </p>
-      )}
+      <PatchStatus
+        status={
+          status?.text === UNSUPPORTED && manifest
+            ? { ...status, values: { sizes: sizes(manifest.sources) } }
+            : status
+        }
+        progress={progress}
+      />
     </div>
   )
 }

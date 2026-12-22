@@ -1,20 +1,16 @@
 import type { CheatCatalog, ICheatsRepository, ToolPageData } from '@/types'
+import { MessageError } from '@/utils'
 
 export default class CheatsRepository implements ICheatsRepository {
   private base = `${import.meta.env.BASE_URL}cheats/`
 
   public getCheatsData(): ToolPageData {
     return {
-      title: 'Cheats Patcher',
-      intro:
-        'Writes the cheats you choose into a copy of the game, so they work without an emulator cheat file. It runs the same patcher as the desktop tool, in your browser; your disc image is never uploaded.',
+      title: 'pages.cheats.title',
+      intro: 'pages.cheats.intro',
       bullets: [
-        {
-          text: 'Works on the USA release, undub, or a translated ISO.'
-        },
-        {
-          text: 'A few cheats take under a minute; every cheat together takes about three.'
-        }
+        { text: 'pages.cheats.worksOn' },
+        { text: 'pages.cheats.duration' }
       ],
       docs: []
     }
@@ -26,7 +22,7 @@ export default class CheatsRepository implements ICheatsRepository {
     })
     if (response.status === 404) return null
     if (!response.ok)
-      throw new Error(`Could not load the cheat list (${response.status}).`)
+      throw new MessageError('errors.cheatList', { status: response.status })
     return response.json()
   }
 

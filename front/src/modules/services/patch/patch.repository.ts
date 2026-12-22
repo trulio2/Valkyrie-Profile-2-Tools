@@ -1,4 +1,5 @@
 import type { IPatchRepository, PatchIndex, PatchManifest } from '@/types'
+import { MessageError } from '@/utils'
 
 export default class PatchRepository implements IPatchRepository {
   private base = `${import.meta.env.BASE_URL}patch/`
@@ -13,14 +14,14 @@ export default class PatchRepository implements IPatchRepository {
     })
     if (response.status === 404) return { format: '', patches: [] }
     if (!response.ok)
-      throw new Error(`Could not load the patch list (${response.status}).`)
+      throw new MessageError('errors.patchList', { status: response.status })
     return response.json()
   }
 
   public async getManifest(path: string): Promise<PatchManifest> {
     const response = await fetch(this.resolve(path), { cache: 'no-store' })
     if (!response.ok)
-      throw new Error(`Could not load the patch (${response.status}).`)
+      throw new MessageError('errors.patchLoad', { status: response.status })
     return response.json()
   }
 
@@ -30,7 +31,9 @@ export default class PatchRepository implements IPatchRepository {
   ): Promise<Uint8Array> {
     const response = await fetch(this.resolve(path))
     if (!response.ok || !response.body) {
-      throw new Error(`Could not download the patch (${response.status}).`)
+      throw new MessageError('errors.patchDownload', {
+        status: response.status
+      })
     }
     const chunks: Uint8Array[] = []
     let received = 0

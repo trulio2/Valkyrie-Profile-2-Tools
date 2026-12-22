@@ -3,9 +3,11 @@ import type {
   CheatPlan,
   ICheatsRepository,
   ICheatsService,
+  MessageValues,
   PatchOp,
   ToolPageData
 } from '@/types'
+import { MessageError } from '@/utils'
 
 type WorkerReply = {
   id: number
@@ -13,6 +15,7 @@ type WorkerReply = {
   writes?: [number, Uint8Array][]
   patches?: string[]
   error?: string
+  values?: MessageValues
 }
 
 export function writesToOps(writes: [number, Uint8Array][], size: number) {
@@ -25,7 +28,7 @@ export function writesToOps(writes: [number, Uint8Array][], size: number) {
   let stored = 0
   for (const [offset, bytes] of ordered) {
     if (offset < cursor || offset + bytes.length > size) {
-      throw new Error('The cheat patcher returned overlapping writes.')
+      throw new MessageError('errors.overlappingWrites')
     }
     if (offset > cursor) ops.push(['s', cursor, offset - cursor])
     data.set(bytes, stored)
@@ -55,7 +58,7 @@ export default class CheatsService implements ICheatsService {
     file: File,
     selected: string[],
     corruptSave: boolean,
-    onMessage: (message: string) => void
+    onMessage: (text: string, values?: MessageValues) => void
   ): Promise<CheatPlan> {
     this.worker ??= new Worker(new URL('./cheats.worker.ts', import.meta.url), {
       type: 'module'
@@ -66,12 +69,12 @@ export default class CheatsService implements ICheatsService {
       const listener = ({ data: reply }: MessageEvent<WorkerReply>) => {
         if (reply.id !== id) return
         if (reply.message) {
-          onMessage(reply.message)
+          onMessage(reply.message, reply.values)
           return
         }
         worker.removeEventListener('message', listener)
         if (reply.error) {
-          reject(new Error(reply.error))
+          reject(new MessageError(reply.error, reply.values))
           return
         }
         try {

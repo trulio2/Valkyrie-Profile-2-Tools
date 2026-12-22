@@ -20,6 +20,7 @@ from tools.scripts.public_build import (
 )
 from tools.scripts.paths import PROJECT_ROOT, WORKSPACE_DIR
 from tools.scripts.translation_pack import is_language_pack
+from tools.ui.i18n import gigabytes, mark, message, number, tr
 from tools.ui.page import TaskRunner, ToolPage
 from tools.ui.theme import (
     DARK, ICON_ICO, ICON_PNG, apply_dark_theme, initial_window_geometry,
@@ -93,29 +94,35 @@ def workspace_summary(workspace: Path = WORKSPACE_DIR) -> tuple[bool, str]:
     try:
         details = json.loads(stamp.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return False, ("Workspace not prepared · the first build reads "
-                       "your disc, which takes a few minutes")
+        return False, tr("Workspace not prepared · the first build reads "
+                         "your disc, which takes a few minutes")
     rows = details.get("reference_rows")
     if not isinstance(rows, int):
         rows = sum(int(details.get(name, 0)) for name in
                    ("scene_lines", "container_lines", "chapter_lines"))
-    japanese = "English + Japanese" if details.get("japanese") else "English"
-    return True, f"Workspace ready · {rows:,} reference rows · {japanese}"
+    languages = (tr("English + Japanese") if details.get("japanese")
+                 else tr("English"))
+    return True, tr("Workspace ready · {rows} reference rows · {languages}",
+                    rows=number(rows), languages=languages)
 
 
 def describe_disc(path: Path, expected_region: str) -> tuple[str, str]:
     if not path.is_file():
-        return "error", "File does not exist."
+        return "error", tr("File does not exist.")
     try:
         from tools.scripts.disc_identity import identify
         boot, region = identify(path)
     except Exception as exc:
-        return "error", str(exc)
+        return "error", message(exc)
     if region == expected_region:
-        role = "USA source" if region == "usa" else "Japanese reference"
-        return "ok", f"{role} recognised ({boot})."
-    expected = "USA" if expected_region == "usa" else "Japanese"
-    return "error", f"This is {boot} ({region}), not the {expected} image."
+        if region == "usa":
+            return "ok", tr("USA source recognised ({boot}).", boot=boot)
+        return "ok", tr("Japanese reference recognised ({boot}).", boot=boot)
+    if expected_region == "usa":
+        return "error", tr("This is {boot} ({region}), not the USA image.",
+                           boot=boot, region=region)
+    return "error", tr("This is {boot} ({region}), not the Japanese image.",
+                       boot=boot, region=region)
 
 
 def build_with_cache(locale, fetch, *args, **kwargs):
@@ -134,7 +141,7 @@ class ResourcePicker:
             entry["id"] for entry in entries}
         self._shown = list(entries)
         self.window = Toplevel(parent)
-        self.window.title("Resources to build")
+        self.window.title(tr("Resources to build"))
         self.window.configure(background=DARK["bg"])
         self.window.transient(parent)
         self.window.resizable(True, True)
@@ -151,8 +158,8 @@ class ResourcePicker:
         self.filter_var.trace_add("write", lambda *_: self._refresh())
         search = ttk.Entry(frame, textvariable=self.filter_var)
         search.grid(row=0, column=0, columnspan=2, sticky="ew")
-        ttk.Label(frame, text="Type to filter · click a row to toggle it · "
-                              "unlisted rows keep the source disc's text",
+        ttk.Label(frame, text=tr("Type to filter · click a row to toggle it · "
+                                 "unlisted rows keep the source disc's text"),
                   style="CardMuted.TLabel").grid(
             row=1, column=0, columnspan=2, sticky="w", pady=(px(5), px(8)))
 
@@ -182,13 +189,13 @@ class ResourcePicker:
                      pady=(px(10), 0))
         self.all_var = StringVar()
         self.none_var = StringVar()
-        ttk.Button(buttons, textvariable=self.all_var, width=11,
+        ttk.Button(buttons, textvariable=self.all_var, width=-11,
                    command=self._choose_all).pack(side="left", padx=(0, px(6)))
-        ttk.Button(buttons, textvariable=self.none_var, width=11,
+        ttk.Button(buttons, textvariable=self.none_var, width=-11,
                    command=self._choose_none).pack(side="left", padx=(0, px(6)))
-        ttk.Button(buttons, text="Use these", command=self._accept).pack(
+        ttk.Button(buttons, text=tr("Use these"), command=self._accept).pack(
             side="right")
-        ttk.Button(buttons, text="Cancel", command=self.window.destroy).pack(
+        ttk.Button(buttons, text=tr("Cancel"), command=self.window.destroy).pack(
             side="right", padx=(0, px(6)))
 
         self._refresh()
@@ -239,11 +246,12 @@ class ResourcePicker:
                     self.list.selection_set(index)
         total = len(self.entries)
         self.count_var.set(
-            f"{len(self._chosen)} of {total} selected"
-            + (f" · {len(self._shown)} shown" if needle else ""))
-        scope = "shown" if needle else "all"
-        self.all_var.set(f"Select {scope}")
-        self.none_var.set(f"Clear {scope}")
+            tr("{count} of {total} selected", count=len(self._chosen),
+               total=total)
+            + (" · " + tr("{count} shown", count=len(self._shown))
+               if needle else ""))
+        self.all_var.set(tr("Select shown") if needle else tr("Select all"))
+        self.none_var.set(tr("Clear shown") if needle else tr("Clear all"))
 
     def _toggle(self, indexes):
         for index in indexes:
@@ -280,8 +288,8 @@ class ResourcePicker:
     def _accept(self):
         if not self._chosen:
             messagebox.showinfo(
-                "Nothing selected",
-                "Choose at least one resource, or cancel to build them all.",
+                tr("Nothing selected"),
+                tr("Choose at least one resource, or cancel to build them all."),
                 parent=self.window)
             return
         self.result = (None if len(self._chosen) == len(self.entries)
@@ -291,11 +299,12 @@ class ResourcePicker:
 
 class App(ToolPage):
     APP_NAME = APP_NAME
-    TITLE = SHORT_NAME
-    SUBTITLE = ("Create a translated copy of the game from the USA disc "
-                "image.")
-    READY = "Choose the USA disc image to build."
-    CLOSE_WARNING = ("A job is still running. Closing now stops it, and the "
+    TITLE = mark("Translation Builder")
+    SUBTITLE = mark("Create a translated copy of the game from the USA disc "
+                    "image.")
+    READY = mark("Choose the USA disc image to build.")
+    TRANSIENT = ToolPage.TRANSIENT | {"only_var", "workspace_var"}
+    CLOSE_WARNING = mark("A job is still running. Closing now stops it, and the "
                      "unfinished file it was writing stays on disk.\n\n"
                      "Close anyway?")
 
@@ -310,7 +319,7 @@ class App(ToolPage):
         self.output_var = StringVar(master=root, value=str(real_exe_dir()))
         self.picks_resources = picks_resources()
         self.only = None
-        self.only_var = StringVar(master=root, value="All resources")
+        self.only_var = StringVar(master=root, value=tr("All resources"))
         self.corrupt_save_var = BooleanVar(master=root, value=False)
         self.verify_var = BooleanVar(master=root, value=False)
         self.seed_var = BooleanVar(master=root, value=True)
@@ -323,29 +332,29 @@ class App(ToolPage):
 
     def build_body(self, body):
         px = self._px
-        discs = self.card(body, "Disc images")
+        discs = self.card(body, tr("Disc images"))
         discs.grid(row=0, column=0, sticky="ew")
         usa = self.path_field(
-            discs, "USA", self.usa_var, lambda: self._pick_disc("usa"),
-            "Required · a clean USA image")
+            discs, tr("USA"), self.usa_var, lambda: self._pick_disc("usa"),
+            tr("Required · a clean USA image"))
         usa.frame.grid(row=1, column=0, sticky="new", pady=(px(12), 0))
         if self.picks_resources:
             discs.columnconfigure((0, 1), weight=1, uniform="discs")
             japanese = self.path_field(
-                discs, "Japanese", self.jp_var,
+                discs, tr("Japanese"), self.jp_var,
                 lambda: self._pick_disc("japan"),
-                "Optional · adds the original script to reference tables")
+                tr("Optional · adds the original script to reference tables"))
             japanese.frame.grid(row=1, column=1, sticky="new",
                                 padx=(px(20), 0), pady=(px(12), 0))
             self.jp_entry, self.jp_btn = japanese.entry, japanese.button
 
-        card = self.card(body, "Build settings")
+        card = self.card(body, tr("Build settings"))
         card.grid(row=1, column=0, sticky="ew", pady=(px(14), 0))
         card.columnconfigure((0, 1), weight=1, uniform="build")
         language = ttk.Frame(card, style="Surface.TFrame")
         language.grid(row=1, column=0, sticky="new", pady=(px(12), 0))
         language.columnconfigure(0, weight=1)
-        self.caption(language, "Language").grid(
+        self.caption(language, tr("Language")).grid(
             row=0, column=0, sticky="w", pady=(0, px(4)))
         self.language_combo = self.lockable(ttk.Combobox(
             language, textvariable=self.pack_var, font=self.fonts["body"],
@@ -364,8 +373,8 @@ class App(ToolPage):
             self.only_btn.grid(row=1, column=1, sticky="ns",
                                padx=(px(8), 0))
         self.path_field(
-            card, "Output folder", self.output_var, self._pick_output,
-            button="Change…").frame.grid(
+            card, tr("Output folder"), self.output_var, self._pick_output,
+            button=tr("Change…")).frame.grid(
             row=1, column=1, sticky="new", padx=(px(20), 0),
             pady=(px(12), 0))
         self.workspace_label = self.wrap(ttk.Label(
@@ -374,22 +383,22 @@ class App(ToolPage):
         self.workspace_label.grid(row=2, column=0, columnspan=2, sticky="ew",
                                   pady=(px(10), 0))
 
-        options = self.card(body, "Options")
+        options = self.card(body, tr("Options"))
         options.grid(row=2, column=0, sticky="ew", pady=(px(14), 0))
         self.seed_chk, self.seed_note = self.option(
-            options, "Download the build cache first", self.seed_var, " ")
+            options, tr("Download the build cache first"), self.seed_var, " ")
         self.seed_chk.grid(row=1, column=0, sticky="w", pady=(px(8), 0))
         self.seed_note.grid(row=2, column=0, sticky="ew",
                             padx=(self.indent, 0))
         self.verify_chk, note = self.option(
-            options, "Thorough verification", self.verify_var,
-            "Reads the finished ISO back and checks every change. Slower.")
+            options, tr("Thorough verification"), self.verify_var,
+            tr("Reads the finished ISO back and checks every change. Slower."))
         self.verify_chk.grid(row=3, column=0, sticky="w", pady=(px(8), 0))
         note.grid(row=4, column=0, sticky="ew", padx=(self.indent, 0))
         self.corrupt_save_chk, self.corrupt_save_note = self.option(
-            options, "Enable corrupt-save", self.corrupt_save_var,
-            "Off for an OPL build; on keeps the corrupted-save and "
-            "memory-card recovery words.")
+            options, tr("Enable corrupt-save"), self.corrupt_save_var,
+            tr("Off for an OPL build; on keeps the corrupted-save and "
+               "memory-card recovery words."))
         self.corrupt_save_chk.grid(row=5, column=0, sticky="w",
                                    pady=(px(8), 0))
         self.corrupt_save_note.grid(row=6, column=0, sticky="ew",
@@ -397,26 +406,26 @@ class App(ToolPage):
 
     def build_actions(self, bar):
         self.build_btn = self.lockable(ttk.Button(
-            bar, text="Build translated ISO", style="Accent.TButton",
+            bar, text=tr("Build translated ISO"), style="Accent.TButton",
             command=self._start_build))
         self.build_btn.grid(row=0, column=0)
 
     def _pick_disc(self, region):
-        title = ("Select the USA Valkyrie Profile 2 ISO" if region == "usa"
-                 else "Select the Japanese Valkyrie Profile 2 ISO")
+        title = (tr("Select the USA Valkyrie Profile 2 ISO") if region == "usa"
+                 else tr("Select the Japanese Valkyrie Profile 2 ISO"))
         path = filedialog.askopenfilename(
-            title=title, filetypes=[("Disc images", "*.iso"),
-                                   ("All files", "*.*")])
+            title=title, filetypes=[(tr("Disc images"), "*.iso"),
+                                   (tr("All files"), "*.*")])
         if path:
             (self.usa_var if region == "usa" else self.jp_var).set(path)
             level, note = describe_disc(Path(path), region)
             self.status_var.set(note)
-            self.detail_var.set(f"{Path(path).stat().st_size / (1 << 30):.2f} GB")
+            self.detail_var.set(gigabytes(Path(path).stat().st_size))
             if level == "error":
-                messagebox.showerror("Unexpected disc image", note)
+                messagebox.showerror(tr("Unexpected disc image"), note)
 
     def _pick_output(self):
-        path = filedialog.askdirectory(title="Where should the ISO be written?")
+        path = filedialog.askdirectory(title=tr("Where should the ISO be written?"))
         if path:
             self.output_var.set(path)
 
@@ -426,8 +435,9 @@ class App(ToolPage):
 
     def _show_only(self):
         total = getattr(self, "_only_total", 0)
-        self.only_var.set("All resources" if self.only is None
-                          else f"{len(self.only)} of {total}")
+        self.only_var.set(tr("All resources") if self.only is None
+                          else tr("{count} of {total}",
+                                  count=len(self.only), total=total))
 
     def _anti_cheat_enabled(self):
         pack = self.pack_by_label.get(self.pack_var.get())
@@ -452,7 +462,7 @@ class App(ToolPage):
         return pack.locale if pack is not None else ""
 
     def _sync_seed(self):
-        self.seed_note.configure(text=build_seed.describe(self._locale()))
+        self.seed_note.configure(text=message(build_seed.describe(self._locale())))
 
     def _pick_resources(self):
         pack = self.pack_by_label.get(self.pack_var.get())
@@ -461,7 +471,7 @@ class App(ToolPage):
         try:
             entries = profile_entries(pack.path)
         except Exception as exc:
-            messagebox.showerror("Resources", str(exc))
+            messagebox.showerror(tr("Resources"), message(exc))
             return
         self._only_total = len(entries)
         picker = ResourcePicker(self.host, entries, self.only, self.scale)
@@ -474,12 +484,13 @@ class App(ToolPage):
     def _validated_usa(self):
         raw = self.usa_var.get().strip()
         if not raw:
-            messagebox.showinfo("Pick an ISO", "Choose the USA ISO first.")
+            messagebox.showinfo(tr("Pick an ISO"),
+                                tr("Choose the USA ISO first."))
             return None
         path = Path(raw)
         level, note = describe_disc(path, "usa")
         if level != "ok":
-            messagebox.showerror("Unusable image", note)
+            messagebox.showerror(tr("Unusable image"), note)
             return None
         return path
 
@@ -491,7 +502,7 @@ class App(ToolPage):
             japanese = Path(jp)
             level, note = describe_disc(japanese, "japan")
             if level != "ok":
-                messagebox.showerror("Unusable image", note)
+                messagebox.showerror(tr("Unusable image"), note)
                 return None
             images.append(japanese)
         return images
@@ -510,11 +521,13 @@ class App(ToolPage):
         try:
             folder.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
-            messagebox.showerror("Output folder", str(exc))
+            messagebox.showerror(tr("Output folder"), str(exc))
             return
         output = output_path_for(usa, pack, folder)
         if output.exists() and not messagebox.askyesno(
-                "Overwrite?", f"Output already exists:\n{output}\n\nOverwrite?"):
+                tr("Overwrite?"),
+                tr("Output already exists:\n{path}\n\nOverwrite?",
+                   path=output)):
             return
         ready, _note = workspace_summary()
         fetch = (self.seed_var.get()
@@ -522,15 +535,15 @@ class App(ToolPage):
         if fetch:
             self.progress.configure(mode="indeterminate", value=0)
             self.progress.start(12)
-            self.status_var.set("Getting the build cache…")
+            self.status_var.set(tr("Getting the build cache…"))
         elif ready:
             self.progress.stop()
             self.progress.configure(mode="determinate", value=0)
-            self.status_var.set("Preparing the translation build…")
+            self.status_var.set(tr("Preparing the translation build…"))
         else:
             self.progress.configure(mode="indeterminate", value=0)
             self.progress.start(12)
-            self.status_var.set("Reading your disc for the first time…")
+            self.status_var.set(tr("Reading your disc for the first time…"))
         self.detail_var.set(pack.label)
         self._append_log(f"\n=== build: {usa.name} -> {output.name} ===\n")
         if self.only is not None:
@@ -562,10 +575,10 @@ class App(ToolPage):
             self._refresh_workspace()
             return
         phases = {
-            "inventory:": "Scanning disc inventory…",
-            "glyphs:": "Indexing font glyphs…",
-            "tables:": "Exporting text records…",
-            "reference:": "Arranging translator reference tables…",
+            "inventory:": tr("Scanning disc inventory…"),
+            "glyphs:": tr("Indexing font glyphs…"),
+            "tables:": tr("Exporting text records…"),
+            "reference:": tr("Arranging translator reference tables…"),
         }
         for prefix, status in phases.items():
             if line.startswith(prefix):
@@ -576,33 +589,39 @@ class App(ToolPage):
         if copied:
             percent = int(copied.group(1))
             self._measured(percent * 0.2)
-            self.status_var.set(f"Copying the source image… {percent}%")
+            self.status_var.set(
+                tr("Copying the source image… {percent}%", percent=percent))
             return
         step = STEP_LINE.match(line)
         if step:
             index, total = int(step.group(1)), int(step.group(2))
             self._measured(20 + index * 80 / total)
-            self.status_var.set(f"Patching resource {index} of {total}")
+            self.status_var.set(tr(
+                "Patching resource {index} of {total}", index=index,
+                total=total))
             self.detail_var.set(
-                f"{step.group(3)} {step.group(4)} · {self.elapsed()} elapsed")
+                f"{step.group(3)} {step.group(4)} · "
+                + tr("{time} elapsed", time=self.elapsed()))
         elif line.startswith("writing to"):
-            self.status_var.set("Preparing build data…")
+            self.status_var.set(tr("Preparing build data…"))
         elif line.startswith("wrote output"):
-            self.status_var.set("Finishing…")
+            self.status_var.set(tr("Finishing…"))
 
     def _track_seed(self, line):
         detail = line.split(":", 1)[1].strip()
+        shown = message(detail)
+        shown = shown[0].upper() + shown[1:]
         if detail.startswith(("downloading", "unpacking")):
-            self.status_var.set("Getting the build cache…")
-            self.detail_var.set(detail[0].upper() + detail[1:])
+            self.status_var.set(tr("Getting the build cache…"))
+            self.detail_var.set(shown)
             return
         self._sync_seed()
         ready, _note = workspace_summary()
         if not ready:
-            self.status_var.set("Reading your disc for the first time…")
+            self.status_var.set(tr("Reading your disc for the first time…"))
         else:
-            self.status_var.set("Preparing the translation build…")
-        self.detail_var.set(detail[0].upper() + detail[1:])
+            self.status_var.set(tr("Preparing the translation build…"))
+        self.detail_var.set(shown)
 
     def _refresh_workspace(self):
         """A build may have generated it, so the line has to be re-read."""
@@ -617,11 +636,22 @@ class App(ToolPage):
         self.set_busy(False)
         self._sync_seed()
         if error is not None:
-            self.fail(f"{kind.capitalize()} failed", error)
+            self.fail(tr("Build failed"), error)
             return
         self._refresh_workspace()
         self._append_log("=== build complete ===\n")
-        self.finish(f"Build complete in {self.elapsed()}.", result)
+        self.finish(tr("Build complete in {time}.", time=self.elapsed()), result)
+
+    def state(self):
+        return {**super().state(), "only": self.only,
+                "only_total": getattr(self, "_only_total", 0)}
+
+    def restore(self, state):
+        super().restore(state)
+        self.only, self._only_total = state["only"], state["only_total"]
+        self._show_only()
+        self._sync_corrupt_save()
+        self._sync_seed()
 
     def request_close(self):
         """Closing the window has to stop the work, not just hide it."""

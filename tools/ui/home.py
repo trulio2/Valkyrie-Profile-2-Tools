@@ -4,18 +4,21 @@
 
 from __future__ import annotations
 
+from .i18n import mark, number, tr
 from .theme import DARK, HERO_PNGS, asset_path, display_font_family
 from .tk import Canvas, PhotoImage, TclError, ttk
 
 HERO_HEIGHT = 460
 HERO_CLEAR = 900
 CARDS = (
-    ("cheats", "cheats", "Cheats", "Add cheats to the ISO",
-     "Write cheats into a copy of the disc.", "Choose cheats"),
-    ("voices", "voices", "Voices", "Extract, replace, undub",
-     "Swap voice lines or restore the Japanese audio.", "Open voices"),
-    ("glyphs", "glyphs", "Glyphs", "PCSX2 Text texture replacement",
-     "Turn the game's letters into HD textures.", "Open glyphs"),
+    ("cheats", "cheats", mark("Cheats"), mark("Add cheats to the ISO"),
+     mark("Write cheats into a copy of the disc."), mark("Choose cheats")),
+    ("voices", "voices", mark("Voices"), mark("Extract, replace, undub"),
+     mark("Swap voice lines or restore the Japanese audio."),
+     mark("Open voices")),
+    ("glyphs", "glyphs", mark("Glyphs"), mark("PCSX2 Text texture replacement"),
+     mark("Turn the game's letters into HD textures."),
+     mark("Open glyphs")),
 )
 
 
@@ -32,22 +35,24 @@ class HomeCard:
         self.parts = (
             (ttk.Label(self.frame, image=theme.icon(icon, "accent", 17)),
              "Muted.TLabel", dict(row=0, column=0, padx=(0, px(8)))),
-            (ttk.Label(self.frame, text=name), "Muted.TLabel",
+            (ttk.Label(self.frame, text=tr(name)), "Muted.TLabel",
              dict(row=0, column=1, sticky="w")),
-            (ttk.Label(self.frame, text=headline), "Heading.TLabel",
+            (ttk.Label(self.frame, text=tr(headline), justify="left"),
+             "Heading.TLabel",
              dict(row=1, column=0, columnspan=2, sticky="w",
                   pady=(px(6), 0))),
-            (ttk.Label(self.frame, text=text, justify="left"), "Muted.TLabel",
+            (ttk.Label(self.frame, text=tr(text), justify="left"),
+             "Muted.TLabel",
              dict(row=2, column=0, columnspan=2, sticky="new",
                   pady=(px(2), px(10)))),
         )
         for widget, _style, place in self.parts:
             widget.grid(**place)
-        body = self.parts[3][0]
-        body.configure(wraplength=px(200))
-        self.frame.bind("<Configure>", lambda event: body.configure(
-            wraplength=max(1, event.width - px(36))))
-        self.link = ttk.Button(self.frame, text=action, command=command,
+        self.wrapped = [part[0] for part in self.parts[2:]]
+        self._wrap(px(200))
+        self.frame.bind("<Configure>", lambda event: self._wrap(
+            max(1, event.width - px(36))))
+        self.link = ttk.Button(self.frame, text=tr(action), command=command,
                                cursor="hand2")
         self.link.grid(row=4, column=0, columnspan=2, sticky="w")
         for widget in (self.frame, *(part[0] for part in self.parts)):
@@ -55,6 +60,10 @@ class HomeCard:
         self.frame.bind("<Enter>", lambda _event: self._hover(True))
         self.frame.bind("<Leave>", self._left)
         self._hover(False)
+
+    def _wrap(self, width):
+        for label in self.wrapped:
+            label.configure(wraplength=width)
 
     def _left(self, event):
         if not self._contains(event.x_root, event.y_root):
@@ -106,12 +115,12 @@ class HomePage:
         self.dot_item = self.canvas.create_oval(0, 0, 1, 1, width=0)
         self.state_item = text()
         self.start_btn = ttk.Button(
-            self.canvas, text="Build a translated ISO", style="Hero.TButton",
+            self.canvas, text=tr("Build a translated ISO"), style="Hero.TButton",
             command=lambda: open_tool("translate"))
         self.start_item = self.canvas.create_window(
             0, 0, anchor="nw", window=self.start_btn)
         self.update_btn = ttk.Button(
-            self.canvas, text=" Check for updates", style="PageLink.TButton",
+            self.canvas, text=" " + tr("Check for updates"), style="PageLink.TButton",
             image=theme.icon("update", "accent", 15), compound="left",
             cursor="hand2", command=check_updates or (lambda: None))
         self.update_btn_item = self.canvas.create_window(
@@ -119,7 +128,7 @@ class HomePage:
             state="normal" if check_updates else "hidden")
         self.update_item = text("", "muted", fonts["small"])
         self.cache_btn = ttk.Button(
-            self.canvas, text=" Clear build cache", style="PageLink.TButton",
+            self.canvas, text=" " + tr("Clear build cache"), style="PageLink.TButton",
             image=theme.icon("clear", "accent", 15), compound="left",
             cursor="hand2", command=clear_cache or (lambda: None))
         self.cache_btn_item = self.canvas.create_window(
@@ -174,12 +183,14 @@ class HomePage:
         self.canvas.itemconfigure(self.cache_btn_item, state=shown)
         self.canvas.itemconfigure(
             self.cache_item, state=shown,
-            text=f"{size / 1e6:,.0f} MB kept to speed up builds")
+            text=tr("{size} MB kept to speed up builds",
+                    size=number(size / 1e6)))
         self._place()
 
     def refresh(self):
         ready, note = self.workspace_summary()
-        self.canvas.itemconfigure(self.state_item, text="Ready" if ready else note)
+        self.canvas.itemconfigure(
+            self.state_item, text=tr("Ready") if ready else note)
         self.canvas.itemconfigure(
             self.dot_item, fill=DARK["ok" if ready else "warn"])
 

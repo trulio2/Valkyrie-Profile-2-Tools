@@ -1,3 +1,5 @@
+import { MessageError } from '@/utils/locale/message.utils'
+
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'
 
 type PyProxy = { toJs(options?: object): unknown; destroy(): void }
@@ -35,6 +37,8 @@ const PLAN = [
   '[[[offset, data] for offset, data in writes], names]'
 ].join('\n')
 
+const APPLYING = /^patch: reading and rebuilding (.+)$/
+
 let ready: Promise<Pyodide> | null = null
 
 async function load(bundleUrl: string): Promise<Pyodide> {
@@ -44,7 +48,7 @@ async function load(bundleUrl: string): Promise<Pyodide> {
   const pyodide: Pyodide = await loadPyodide({ indexURL: PYODIDE })
   const response = await fetch(bundleUrl)
   if (!response.ok)
-    throw new Error(`Could not load the cheat patcher (${response.status}).`)
+    throw new MessageError('errors.cheatPatcher', { status: response.status })
   pyodide.unpackArchive(await response.arrayBuffer(), 'zip', {
     extractDir: '/app'
   })
@@ -54,10 +58,21 @@ async function load(bundleUrl: string): Promise<Pyodide> {
 
 onmessage = async ({ data: request }: MessageEvent<PlanRequest>) => {
   const { id, file } = request
-  const say = (message: string) => postMessage({ id, message })
+  const report = (line: string) => {
+    const name = APPLYING.exec(line)?.[1]
+    postMessage(
+      name
+        ? {
+            id,
+            message: 'components.cheatPatcher.applying',
+            values: { name }
+          }
+        : { id, message: line }
+    )
+  }
   try {
     if (!ready) {
-      say('Loading Python in your browser…')
+      report('components.cheatPatcher.loadingPython')
       ready = load(request.bundleUrl).catch((error) => {
         ready = null
         throw error
@@ -72,7 +87,7 @@ onmessage = async ({ data: request }: MessageEvent<PlanRequest>) => {
           reader.readAsArrayBuffer(file.slice(offset, offset + size))
         )
     )
-    pyodide.globals.set('report', say)
+    pyodide.globals.set('report', report)
     pyodide.globals.set('file_size', file.size)
     pyodide.globals.set('selected_json', JSON.stringify(request.selected))
     pyodide.globals.set('corrupt_save', request.corruptSave)
@@ -84,6 +99,10 @@ onmessage = async ({ data: request }: MessageEvent<PlanRequest>) => {
     result.destroy()
     postMessage({ id, writes, patches })
   } catch (error) {
+    if (error instanceof MessageError) {
+      postMessage({ id, error: error.message, values: error.values })
+      return
+    }
     const text = error instanceof Error ? error.message : String(error)
     postMessage({ id, error: text.split('\n').filter(Boolean).pop() ?? text })
   }

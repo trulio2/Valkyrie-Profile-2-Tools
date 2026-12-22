@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import useLocale from '@/modules/services/locale/useLocale'
 
 type DiscDropProps = {
   file: File | null
@@ -7,6 +8,7 @@ type DiscDropProps = {
 }
 
 export default function DiscDrop({ file, busy, onChoose }: DiscDropProps) {
+  const { t } = useLocale()
   const [dragging, setDragging] = useState(false)
 
   return (
@@ -33,7 +35,7 @@ export default function DiscDrop({ file, busy, onChoose }: DiscDropProps) {
           if (chosen) onChoose(chosen)
         }}
       />
-      {file ? file.name : 'Choose your disc image, or drop it here'}
+      {file ? file.name : t('components.discDrop.choose')}
     </label>
   )
 }

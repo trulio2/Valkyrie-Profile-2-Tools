@@ -8,6 +8,7 @@ import type {
   PatchVariant,
   Progress
 } from '@/types'
+import { MessageError } from '@/utils'
 
 const FORMAT = 'vp2-web-patch-2'
 
@@ -44,7 +45,7 @@ async function unpack(bytes: Uint8Array, part: PatchPart): Promise<Uint8Array> {
     return gunzip(bytes)
   }
   if (bytes.length === part.size) return bytes
-  throw new Error('A downloaded patch file is damaged. Try again.')
+  throw new MessageError('errors.downloadDamaged')
 }
 
 export default class PatchService implements IPatchService {
@@ -61,9 +62,7 @@ export default class PatchService implements IPatchService {
   public async getManifest(entry: PatchEntry): Promise<PatchManifest> {
     const manifest = await this.patchRepository.getManifest(entry.path)
     if (manifest.format !== FORMAT) {
-      throw new Error(
-        'This patch needs a newer version of this page. Reload it.'
-      )
+      throw new MessageError('errors.newerPage')
     }
     return manifest
   }
@@ -86,12 +85,12 @@ export default class PatchService implements IPatchService {
       received += packed.length
       const raw = await unpack(packed, part)
       if (raw.length !== part.size || (await sha256(raw)) !== part.sha256) {
-        throw new Error('A downloaded patch file is damaged. Try again.')
+        throw new MessageError('errors.downloadDamaged')
       }
       data.set(raw, at)
       at += raw.length
     }
-    if (at !== source.dataSize) throw new Error('The patch is damaged.')
+    if (at !== source.dataSize) throw new MessageError('errors.patchDamaged')
     return data
   }
 
@@ -136,7 +135,7 @@ export default class PatchService implements IPatchService {
           return
         }
         worker.removeEventListener('message', listener)
-        if (reply.error) reject(new Error(reply.error))
+        if (reply.error) reject(new MessageError(reply.error))
         else resolve(reply)
       }
       worker.addEventListener('message', listener)

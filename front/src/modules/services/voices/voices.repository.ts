@@ -5,7 +5,7 @@ import type { IVoicesRepository } from '@/types'
 export default class VoicesRepository implements IVoicesRepository {
   public getVoicesData(): ToolPageData {
     return {
-      title: 'Voices Tool',
+      title: 'pages.voices.title',
       intro: '',
       bullets: [],
       docs: []

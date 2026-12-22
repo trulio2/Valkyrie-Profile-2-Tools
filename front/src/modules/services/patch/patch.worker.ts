@@ -18,8 +18,7 @@ type WriteRequest = {
   handle: FileSystemFileHandle | null
 }
 
-const MISMATCH =
-  'The finished ISO did not match the expected checksum, so it was not saved.'
+const MISMATCH = 'errors.mismatch'
 
 async function writeToDisk(
   request: WriteRequest,

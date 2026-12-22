@@ -388,6 +388,26 @@ class Theme:
                             padding=(px(10), px(7)))
             style.map(name, foreground=[("disabled", DARK["muted"])],
                       fieldbackground=[], background=[])
+        side = DARK["sidebar"]
+        self._box("SideField.box", (side, DARK["border"]), (
+            ("disabled", (side, DARK["surface"])),
+            ("focus", (side, DARK["accent_dim"])),
+            ("active", (DARK["surface"], DARK["faint"]))), under=side)
+        style.layout("Side.TCombobox", [("SideField.box", {
+            "sticky": "nswe", "children": [
+                ("Combo.downarrow", {"side": "right", "sticky": "ns"}),
+                ("Combobox.padding", {
+                    "expand": 1, "sticky": "nswe", "children": [
+                        ("Combobox.textarea", {"sticky": "nswe"})]})]})])
+        style.configure("Side.TCombobox", foreground=DARK["muted"],
+                        background=side, fieldbackground=side)
+        style.map("Side.TCombobox",
+                  foreground=[("disabled", DARK["disabled"]),
+                              ("active", DARK["text"])],
+                  selectbackground=[("readonly", side)],
+                  selectforeground=[("disabled", DARK["disabled"]),
+                                    ("active", DARK["text"]),
+                                    ("readonly", DARK["muted"])])
         style.map("TCombobox", fieldbackground=[],
                   selectbackground=[("readonly", DARK["field"])],
                   selectforeground=[("disabled", DARK["muted"]),

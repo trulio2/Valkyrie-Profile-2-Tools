@@ -54,6 +54,31 @@
   text-decoration: none;
 }
 
+.navbar-nav {
+  margin-left: auto;
+}
+
+.navbar-locale {
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.navbar-locale:hover {
+  color: var(--text-h);
+}
+
+.navbar-locale:focus-visible {
+  outline: 2px solid var(--accent-border);
+  outline-offset: 1px;
+}
+
 .navbar-links {
   display: flex;
   flex-wrap: wrap;
@@ -124,6 +149,23 @@
   .navbar-link {
     padding: 5px 9px;
     font-size: 14px;
+  }
+}
+
+@media (max-width: 700px) {
+  .navbar {
+    flex-wrap: wrap;
+    gap: 6px 16px;
+  }
+
+  .navbar-nav {
+    order: 1;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .navbar-link {
+    padding: 5px 10px;
   }
 }
 

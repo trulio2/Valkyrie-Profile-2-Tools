@@ -9,12 +9,13 @@ import threading
 import webbrowser
 
 from .. import app_meta
+from .i18n import message, number, tr
 from .theme import DARK
 from .tk import StringVar, Toplevel, ttk
 
 
 def _megabytes(size):
-    return "%.0f MB" % (size / (1 << 20)) if size else ""
+    return number(size / (1 << 20)) + " MB" if size else ""
 
 
 class UpdateDialog:
@@ -34,7 +35,7 @@ class UpdateDialog:
 
         self.window = Toplevel(root)
         self.window.withdraw()
-        self.window.title("Update available")
+        self.window.title(tr("Update available"))
         self.window.configure(background=DARK["bg"])
         self.window.transient(root)
         self.window.resizable(False, False)
@@ -46,22 +47,26 @@ class UpdateDialog:
         frame.pack(fill="both", expand=True, padx=px(14), pady=px(14))
         frame.columnconfigure(0, weight=1)
         width = px(380)
-        ttk.Label(frame, text="Version %s is available" % release.version,
+        ttk.Label(frame, text=tr("Version {version} is available",
+                                version=release.version),
                   style="CardHeading.TLabel").grid(row=0, column=0,
                                                    sticky="w")
         size = _megabytes(release.asset_size)
-        detail = "You have version %s." % app_meta.VERSION
+        details = [tr("You have version {version}.",
+                      version=app_meta.VERSION)]
         if reason:
-            detail += " " + reason
+            details.append(message(reason))
         else:
-            detail += (" The tools restart to finish. Your builds and "
-                       "workspace are kept." + (" Download: " + size
-                                                if size else ""))
+            details.append(tr("The tools restart to finish. Your builds and "
+                              "workspace are kept."))
+            if size:
+                details.append(tr("Download: {size}", size=size))
+        detail = " ".join(details)
         ttk.Label(frame, text=detail, style="CardMuted.TLabel",
                   wraplength=width, justify="left").grid(
             row=1, column=0, sticky="w", pady=(px(6), px(4)))
         self.notes = ttk.Button(
-            frame, text="What's new", style="CardLink.TButton",
+            frame, text=tr("What's new"), style="CardLink.TButton",
             cursor="hand2", command=lambda: webbrowser.open(release.html_url))
         self.notes.grid(row=2, column=0, sticky="w", pady=(0, px(12)))
 
@@ -78,15 +83,15 @@ class UpdateDialog:
 
         buttons = ttk.Frame(frame, style="Surface.TFrame")
         buttons.grid(row=5, column=0, sticky="e")
-        self.later_btn = ttk.Button(buttons, text="Later", command=self.later)
+        self.later_btn = ttk.Button(buttons, text=tr("Later"), command=self.later)
         self.later_btn.pack(side="left", padx=(0, px(8)))
         if reason:
             self.main_btn = ttk.Button(
-                buttons, text="Open release page", style="CardAccent.TButton",
+                buttons, text=tr("Open release page"), style="CardAccent.TButton",
                 command=self._open_page)
         else:
             self.main_btn = ttk.Button(
-                buttons, text="Update now", style="CardAccent.TButton",
+                buttons, text=tr("Update now"), style="CardAccent.TButton",
                 command=self.start)
         self.main_btn.pack(side="left")
 
@@ -123,10 +128,10 @@ class UpdateDialog:
             return
         self.cancel.clear()
         self.main_btn.state(["disabled"])
-        self.later_btn.configure(text="Cancel")
+        self.later_btn.configure(text=tr("Cancel"))
         self.progress.configure(value=0, mode="determinate")
         self.progress.grid()
-        self._say("Starting…")
+        self._say(tr("Starting…"))
         self.thread = threading.Thread(target=self._work, daemon=True)
         self.thread.start()
         self.window.after(self.POLL_MS, self._poll)
@@ -141,9 +146,11 @@ class UpdateDialog:
             self.events.put(("cancelled",))
         except OSError as exc:
             reason = getattr(exc, "reason", None) or exc
-            self.events.put(("failed", "The download failed (%s)." % reason))
+            self.events.put(("failed", tr(
+                "The download failed ({reason}).", reason=reason)))
         except Exception as exc:
-            self.events.put(("failed", str(exc) or exc.__class__.__name__))
+            self.events.put(
+                ("failed", message(exc) or exc.__class__.__name__))
         else:
             self.events.put(("ready", staged))
 
@@ -171,12 +178,14 @@ class UpdateDialog:
             self.progress.configure(mode="indeterminate")
             self.progress.start(15)
         if phase == "Downloading" and total:
-            text = "Downloading %s of %s" % (
-                _megabytes(done) or "0 MB", _megabytes(total))
+            text = tr("Downloading {done} of {total}",
+                      done=_megabytes(done) or "0 MB",
+                      total=_megabytes(total))
         elif phase == "Unpacking" and total:
-            text = "Unpacking %d of %d files" % (done, total)
+            text = tr("Unpacking {done} of {total} files", done=done,
+                      total=total)
         else:
-            text = phase + "…"
+            text = message(phase) + "…"
         self._say(text)
 
     def _finished(self, event):
@@ -184,7 +193,7 @@ class UpdateDialog:
         kind = event[0]
         if kind == "ready":
             self.progress.configure(mode="determinate", value=1000)
-            self._say("Restarting…")
+            self._say(tr("Restarting…"))
             self.later_btn.state(["disabled"])
             self.window.after(400, lambda: self.on_ready(event[1]))
             return
@@ -192,18 +201,18 @@ class UpdateDialog:
             self.close()
             return
         self.progress.grid_remove()
-        self._say("The update stopped. %s Your current version is "
-                  "unchanged." % event[1])
+        self._say(tr("The update stopped. {reason} Your current version is "
+                     "unchanged.", reason=event[1]))
         self.status.configure(style="CardError.TLabel")
-        self.later_btn.configure(text="Close")
-        self.main_btn.configure(text="Open release page",
+        self.later_btn.configure(text=tr("Close"))
+        self.main_btn.configure(text=tr("Open release page"),
                                 command=self._open_page)
         self.main_btn.state(["!disabled"])
 
     def later(self):
         if self.busy:
             self.cancel.set()
-            self._say("Cancelling…")
+            self._say(tr("Cancelling…"))
             return
         self.close()
 

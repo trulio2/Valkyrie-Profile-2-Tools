@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import gc
 import importlib
 import io
 import os
@@ -17,9 +18,11 @@ import threading
 import webbrowser
 
 from tools import app_meta, translate_gui
-from tools.ui import theme as look
+from tools.ui import i18n, theme as look
 from tools.ui.home import HomePage
-from tools.ui.tk import TK_IMPORT_ERROR, Tk, messagebox, ttk
+from tools.ui.i18n import mark, message, tr
+from tools.ui.page import WHEEL_EVENTS
+from tools.ui.tk import StringVar, TK_IMPORT_ERROR, Tk, messagebox, ttk
 
 
 UPDATE_DELAY_MS = 4_000
@@ -32,18 +35,18 @@ GUI_MODULES = {
 }
 HOME = "home"
 NAVIGATION = (
-    ("HOME", (
-        (HOME, "Home"),
+    (mark("HOME"), (
+        (HOME, mark("Home")),
     )),
-    ("TOOLS", (
-        ("translate", "Translate"),
-        ("voices", "Voices"),
-        ("cheats", "Cheats"),
-        ("glyphs", "Glyphs"),
+    (mark("TOOLS"), (
+        ("translate", mark("Translate")),
+        ("voices", mark("Voices")),
+        ("cheats", mark("Cheats")),
+        ("glyphs", mark("Glyphs")),
     )),
 )
 LINKS = (
-    ("report", "Report a problem", app_meta.PROJECT_URL + "/issues"),
+    ("report", mark("Report a problem"), app_meta.PROJECT_URL + "/issues"),
     ("external", "GitHub", app_meta.PROJECT_URL),
 )
 
@@ -104,10 +107,12 @@ class App:
         self.current = None
         self.pages = {}
         self.apps = {}
+        self.kept = {}
         self.nav_buttons = {}
         self.busy_tools = set()
         self.update_dialog = None
         self.pending_release = None
+        self.found_release = None
         self.update_offered = False
         self._update_queue = None
 
@@ -140,23 +145,33 @@ class App:
 
         row = 0
         for heading, items in NAVIGATION:
-            row = self._heading(sidebar, row, heading)
+            row = self._heading(sidebar, row, tr(heading))
             for key, label in items:
                 item = NavigationItem(
-                    sidebar, self.theme, key, label,
+                    sidebar, self.theme, key, tr(label),
                     command=lambda chosen=key: self.show(chosen))
                 item.grid(row=row, column=0, sticky="ew", pady=px(1))
                 self.nav_buttons[key] = item
                 row += 1
-        row = self._heading(sidebar, row, "HELP")
+        row = self._heading(sidebar, row, tr("HELP"))
         self.links = {}
         for icon, label, url in LINKS:
             link = NavigationItem(
-                sidebar, self.theme, icon, label,
+                sidebar, self.theme, icon, tr(label),
                 command=lambda target=url: webbrowser.open(target))
             link.grid(row=row, column=0, sticky="ew", pady=px(1))
             self.links[label] = link
             row += 1
+        self.language_var = StringVar(
+            master=self.root, value=i18n.LANGUAGES[i18n.current()])
+        self.language_box = ttk.Combobox(
+            sidebar, textvariable=self.language_var, state="readonly",
+            style="Side.TCombobox", font=self.theme.fonts["nav"], width=10,
+            values=list(i18n.LANGUAGES.values()), cursor="hand2")
+        self.language_box.grid(row=row, column=0, sticky="ew",
+                               pady=(px(8), 0))
+        self.language_box.bind("<<ComboboxSelected>>", self._language_picked)
+        row += 1
 
         sidebar.rowconfigure(row, weight=1)
         self.update_link = ttk.Button(
@@ -166,7 +181,7 @@ class App:
                               padx=px(10), pady=(0, px(6)))
         self.update_link.grid_remove()
         self.version_label = ttk.Label(
-            sidebar, text=f"Version {app_meta.VERSION}",
+            sidebar, text=tr("Version {version}", version=app_meta.VERSION),
             style="SideFaint.TLabel")
         self.version_label.grid(row=row + 2, column=0, sticky="w",
                                 padx=px(10))
@@ -175,6 +190,34 @@ class App:
         self.content.grid(row=0, column=2, sticky="nsew")
         self.content.rowconfigure(0, weight=1)
         self.content.columnconfigure(0, weight=1)
+
+    def _language_picked(self, _event=None):
+        chosen = list(i18n.LANGUAGES)[self.language_box.current()]
+        self.language_box.selection_clear()
+        self.root.after_idle(lambda: self.set_language(chosen))
+
+    def set_language(self, language):
+        """Build the window again in *language*, keeping what was entered."""
+        if self.busy_tools or language == i18n.current():
+            return
+        i18n.choose(language)
+        current = self.current
+        self.kept.update({key: app.state() for key, app in self.apps.items()})
+        # A task a destroyed widget left waiting would reach a new one.
+        self.root.update_idletasks()
+        for child in self.root.winfo_children():
+            child.destroy()
+        for event in WHEEL_EVENTS:
+            self.root.unbind(event)
+        self.current = self.home = None
+        self.pages, self.apps, self.nav_buttons = {}, {}, {}
+        gc.collect()
+        self._build_shell()
+        self.show(HOME)
+        self.show(current)
+        if self.found_release is not None:
+            self._show_release(self.found_release)
+        self.language_box.focus_set()
 
     def _heading(self, sidebar, row, text):
         px = self.theme.px
@@ -219,10 +262,10 @@ class App:
         if self.busy_tools:
             return
         if not messagebox.askyesno(
-                "Clear build cache",
-                "Remove the results kept from earlier builds and any "
-                "downloaded build cache?\n\nThe next build computes "
-                "everything again, unless it downloads the cache first.",
+                tr("Clear build cache"),
+                tr("Remove the results kept from earlier builds and any "
+                   "downloaded build cache?\n\nThe next build computes "
+                   "everything again, unless it downloads the cache first."),
                 parent=self.root):
             return
         self._measure_cache(clear=True)
@@ -237,16 +280,19 @@ class App:
             return
         if result.get("ok"):
             self.version_label.configure(
-                text=f"Version {app_meta.VERSION} · updated")
+                text=tr("Version {version} · updated",
+                        version=app_meta.VERSION))
             self.home.set_update_status(
-                f"Updated to version {app_meta.VERSION}.", "ok")
+                tr("Updated to version {version}.",
+                   version=app_meta.VERSION), "ok")
         else:
             messagebox.showwarning(
-                "Update not installed",
-                "Version %s could not be installed: %s\n\nVersion %s was "
-                "kept." % (result.get("version", "?"),
-                           result.get("error", "unknown error"),
-                           app_meta.VERSION),
+                tr("Update not installed"),
+                tr("Version {version} could not be installed: {reason}\n\n"
+                   "Version {current} was kept.",
+                   version=result.get("version", "?"),
+                   reason=message(result.get("error", "unknown error")),
+                   current=app_meta.VERSION),
                 parent=self.root)
 
     def check_for_updates(self):
@@ -265,7 +311,7 @@ class App:
         self._update_polls = 0
         self._update_manual = manual
         if manual:
-            self.home.set_update_status("Checking…", checking=True)
+            self.home.set_update_status(tr("Checking…"), checking=True)
         thread = threading.Thread(
             target=update_check.worker, args=(self._update_queue,), daemon=True)
         thread.start()
@@ -284,30 +330,35 @@ class App:
                 self._update_queue = None
                 if self._update_manual:
                     self.home.set_update_status(
-                        "GitHub did not answer. Try again later.", "warn")
+                        tr("GitHub did not answer. Try again later."), "warn")
             return
         self._update_queue = None
         manual = self._update_manual
         if result.state == update_check.FAILED:
             if manual:
                 self.home.set_update_status(
-                    "Could not reach GitHub. Try again later.", "warn")
+                    tr("Could not reach GitHub. Try again later."), "warn")
             return
         if result.state == update_check.CURRENT:
             if manual:
                 self.home.set_update_status(
-                    f"You have the latest version ({app_meta.VERSION}).",
+                    tr("You have the latest version ({version}).",
+                       version=app_meta.VERSION),
                     "ok")
             return
-        release = result.release
-        self.home.set_update_status(
-            f"Version {release.version} is available.", "accent")
-        self.update_link.configure(
-            text="  Get version %s" % release.version,
-            command=lambda: self.offer_update(release))
-        self.update_link.grid()
+        release = self.found_release = result.release
+        self._show_release(release)
         if manual or not self.update_offered:
             self.offer_update(release)
+
+    def _show_release(self, release):
+        self.home.set_update_status(
+            tr("Version {version} is available.", version=release.version),
+            "accent")
+        self.update_link.configure(
+            text="  " + tr("Get version {version}", version=release.version),
+            command=lambda: self.offer_update(release))
+        self.update_link.grid()
 
     def offer_update(self, release):
         """Open the update window now, or as soon as no job is running."""
@@ -342,7 +393,8 @@ class App:
         except OSError as exc:
             self.update_dialog.close()
             messagebox.showerror(
-                "Update not installed", f"The new version did not start: {exc}",
+                tr("Update not installed"),
+                tr("The new version did not start: {reason}", reason=exc),
                 parent=self.root)
             return
         self.root.destroy()
@@ -371,6 +423,8 @@ class App:
                     on_busy_change=lambda busy, tool=key:
                         self._tool_busy_changed(tool, busy),
                 )
+                if key in self.kept:
+                    self.apps[key].restore(self.kept.pop(key))
         else:
             self.pages[key].grid()
             if key == HOME:
@@ -388,6 +442,9 @@ class App:
         locked = bool(self.busy_tools)
         for item in self.nav_buttons.values():
             item.set_disabled(locked)
+        self.language_box.configure(
+            state="disabled" if locked else "readonly",
+            cursor="arrow" if locked else "hand2")
         if not locked and self.pending_release is not None:
             self.root.after(500, lambda: self.pending_release is not None
                             and self.offer_update(self.pending_release))
@@ -470,6 +527,7 @@ def run_gui():
         print(f"this build has no Tk: {TK_IMPORT_ERROR}", file=sys.stderr)
         return 3
     look.enable_dpi_awareness()
+    i18n.start()
     root = Tk()
     root.withdraw()
     App(root)

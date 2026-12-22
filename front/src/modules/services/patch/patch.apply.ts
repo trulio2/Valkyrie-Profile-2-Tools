@@ -28,11 +28,11 @@ export function checkOps(
   for (const [kind, at, length] of ops) {
     const limit = kind === 's' ? sourceSize : dataSize
     if (!(length > 0) || at < 0 || at + length > limit) {
-      throw new Error('The patch is damaged.')
+      throw new Error('errors.patchDamaged')
     }
     size += length
   }
-  if (size !== targetSize) throw new Error('The patch is damaged.')
+  if (size !== targetSize) throw new Error('errors.patchDamaged')
 }
 
 async function* pieces(source: Blob, data: Uint8Array, ops: PatchOp[]) {

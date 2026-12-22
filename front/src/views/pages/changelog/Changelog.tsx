@@ -1,7 +1,9 @@
 import IoC from '@/modules/ioc'
-import { type IChangelogService, SERVICES, tagLabel } from '@/types'
+import useLocale from '@/modules/services/locale/useLocale'
+import { type IChangelogService, SERVICES } from '@/types'
 
 function Changelog() {
+  const { t } = useLocale()
   const changelogService = IoC.getOrCreateInstance<IChangelogService>(
     SERVICES.CHANGELOG
   )
@@ -10,8 +12,8 @@ function Changelog() {
 
   return (
     <section className="changelog">
-      <h1>Changelog</h1>
-      <p className="changelog-sub">Release notes for the translation patch.</p>
+      <h1>{t('pages.changelog.title')}</h1>
+      <p className="changelog-sub">{t('pages.changelog.subtitle')}</p>
 
       <ol className="changelog-list">
         {entries.map((entry) => (
@@ -28,9 +30,9 @@ function Changelog() {
                 <li key={index} className="changelog-item">
                   <span
                     className={`changelog-tag changelog-tag-${item.type}`}
-                    aria-label={tagLabel[item.type]}
+                    aria-label={t(`pages.changelog.tags.${item.type}`)}
                   >
-                    {tagLabel[item.type]}
+                    {t(`pages.changelog.tags.${item.type}`)}
                   </span>
                   <span className="changelog-text">{item.text}</span>
                 </li>

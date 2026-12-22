@@ -1,3 +1,4 @@
+import type { Locale, MessageValues } from './locale.types'
 import type { PatchOp } from './patch.types'
 import type { ToolPageData } from './tool.types'
 
@@ -8,9 +9,12 @@ export type CheatEntry = {
   requiresAntiCheat: boolean
 }
 
+export type CheatText = Pick<CheatEntry, 'title' | 'summary'>
+
 export type CheatCatalog = {
   antiCheat: string
   cheats: CheatEntry[]
+  translations?: Partial<Record<Locale, Record<string, CheatText>>>
 }
 
 export type CheatPlan = {
@@ -26,7 +30,7 @@ export interface ICheatsService {
     file: File,
     selected: string[],
     corruptSave: boolean,
-    onMessage: (message: string) => void
+    onMessage: (text: string, values?: MessageValues) => void
   ): Promise<CheatPlan>
 }
 

@@ -9,6 +9,7 @@ import {
   GlyphsService,
   HomeRepository,
   HomeService,
+  LocaleService,
   PatchRepository,
   PatchService,
   TranslationRepository,
@@ -64,6 +65,9 @@ class IoC {
         newInstance = new HomeService(
           this.getOrCreateInstance<IHomeRepository>(REPOSITORIES.HOME)
         )
+        break
+      case SERVICES.LOCALE:
+        newInstance = new LocaleService()
         break
       case SERVICES.PATCH:
         newInstance = new PatchService(

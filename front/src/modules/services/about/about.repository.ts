@@ -7,11 +7,11 @@ export default class AboutRepository implements IAboutRepository {
       stats: [],
       repos: [
         {
-          label: 'Public (tools + sources)',
+          label: 'pages.about.publicRepository',
           href: 'https://github.com/trulio2/Valkyrie-Profile-2-Tools'
         },
         {
-          label: 'Release',
+          label: 'pages.about.release',
           href: 'https://github.com/trulio2/Valkyrie-Profile-2-Tools/releases'
         }
       ]

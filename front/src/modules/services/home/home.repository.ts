@@ -11,16 +11,19 @@ export default class HomeRepository implements IHomeRepository {
 
   public getImages(): Image[] {
     return [
-      { src: 'title-cutscene.png', alt: 'Title Cutscene' },
-      { src: 'first-cutscene.png', alt: 'First Cutscene' },
-      { src: 'world-map.png', alt: 'World Map' },
-      { src: 'npc-dialog.png', alt: 'NPC Dialog' },
-      { src: 'inn.png', alt: 'Inn' },
-      { src: 'menu.png', alt: 'Menu' },
-      { src: 'character-background.png', alt: 'Character Background' },
-      { src: 'system-message.png', alt: 'System Message' },
-      { src: 'final-battle.png', alt: 'Final Battle' },
-      { src: 'him.png', alt: 'Him' }
+      { src: 'title-cutscene.png', alt: 'pages.home.images.titleCutscene' },
+      { src: 'first-cutscene.png', alt: 'pages.home.images.firstCutscene' },
+      { src: 'world-map.png', alt: 'pages.home.images.worldMap' },
+      { src: 'npc-dialog.png', alt: 'pages.home.images.npcDialog' },
+      { src: 'inn.png', alt: 'pages.home.images.inn' },
+      { src: 'menu.png', alt: 'pages.home.images.menu' },
+      {
+        src: 'character-background.png',
+        alt: 'pages.home.images.characterBackground'
+      },
+      { src: 'system-message.png', alt: 'pages.home.images.systemMessage' },
+      { src: 'final-battle.png', alt: 'pages.home.images.finalBattle' },
+      { src: 'him.png', alt: 'pages.home.images.him' }
     ]
   }
 

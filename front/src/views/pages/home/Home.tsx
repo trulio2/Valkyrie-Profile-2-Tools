@@ -1,20 +1,13 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import IoC from '@/modules/ioc'
+import useLocale from '@/modules/services/locale/useLocale'
 import { SERVICES, type IHomeService } from '@/types'
 
-const toolLinks = [
-  {
-    to: '/translation',
-    label: 'Translation',
-    hint: 'translate your ISO in the browser'
-  },
-  { to: '/glyphs', label: 'Glyphs', hint: 'glyph textures for PCSX2' },
-  { to: '/cheats', label: 'Cheats', hint: '23 ISO cheats' },
-  { to: '/voices', label: 'Voices', hint: '85 voice banks' }
-]
+const tools = ['translation', 'glyphs', 'cheats', 'voices']
 
 function Home() {
+  const { t } = useLocale()
   const homeService = IoC.getOrCreateInstance<IHomeService>(SERVICES.HOME)
 
   const [current, setCurrent] = useState(0)
@@ -111,9 +104,9 @@ function Home() {
   return (
     <>
       <section id="center">
-        <h1>Valkyrie Profile 2 - Silmeria Translation</h1>
+        <h1>{t('pages.home.title')}</h1>
         <p>
-          Fan Translation Project.{' '}
+          {t('pages.home.subtitle')}{' '}
           <a
             href={homeService.getProjectURL()}
             target="_blank"
@@ -137,14 +130,14 @@ function Home() {
             <div
               className="spinner carousel-spinner"
               role="status"
-              aria-label="Loading image"
+              aria-label={t('pages.home.loadingImage')}
             ></div>
           )}
           {dragOffset !== 0 && (
             <img
               className="carousel-image carousel-image-back"
               src={`${homeService.getImageBase()}/${backImage.src}`}
-              alt={backImage.alt}
+              alt={t(backImage.alt)}
               draggable={false}
               loading="lazy"
               decoding="async"
@@ -162,7 +155,7 @@ function Home() {
           <img
             className="carousel-image"
             src={`${homeService.getImageBase()}/${image.src}`}
-            alt={image.alt}
+            alt={t(image.alt)}
             draggable={false}
             loading="lazy"
             decoding="async"
@@ -179,12 +172,20 @@ function Home() {
             }}
           />
         </div>
-        <div className="carousel-caption">{image.alt}</div>
+        <div className="carousel-caption">{t(image.alt)}</div>
         <div className="row">
-          <button className="btn" onClick={prev} aria-label="Previous image">
+          <button
+            className="btn"
+            onClick={prev}
+            aria-label={t('pages.home.previousImage')}
+          >
             ‹
           </button>
-          <button className="btn" onClick={next} aria-label="Next image">
+          <button
+            className="btn"
+            onClick={next}
+            aria-label={t('pages.home.nextImage')}
+          >
             ›
           </button>
         </div>
@@ -195,18 +196,15 @@ function Home() {
               type="button"
               className={`dot ${index === current ? 'active' : ''}`}
               onClick={() => goTo(index)}
-              aria-label={`Go to ${item.alt}`}
+              aria-label={t('pages.home.goTo', { name: t(item.alt) })}
             />
           ))}
         </div>
       </section>
 
       <section className="video-section">
-        <h2>Dub</h2>
-        <p>
-          text-to-speech generated dub for the first cutscene, as a proof of
-          concept
-        </p>
+        <h2>{t('pages.home.dub')}</h2>
+        <p>{t('pages.home.dubNote')}</p>
         <video
           className="video"
           controls
@@ -216,12 +214,14 @@ function Home() {
       </section>
 
       <section className="tool-grid">
-        <h2>Tools</h2>
+        <h2>{t('pages.home.tools')}</h2>
         <div className="tool-cards">
-          {toolLinks.map((tool) => (
-            <Link key={tool.to} to={tool.to} className="tool-card">
-              <span className="tool-card-label">{tool.label}</span>
-              <span className="tool-card-hint">{tool.hint}</span>
+          {tools.map((tool) => (
+            <Link key={tool} to={`/${tool}`} className="tool-card">
+              <span className="tool-card-label">{t(`nav.${tool}`)}</span>
+              <span className="tool-card-hint">
+                {t(`pages.home.hints.${tool}`)}
+              </span>
             </Link>
           ))}
         </div>

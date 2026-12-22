@@ -8,7 +8,7 @@ export default function Glyphs() {
 
   return (
     <ToolPage data={glyphsService.getGlyphsData()}>
-      <Patcher tool="glyphs" action="Create glyph texture ISO" />
+      <Patcher tool="glyphs" action="pages.glyphs.action" />
     </ToolPage>
   )
 }

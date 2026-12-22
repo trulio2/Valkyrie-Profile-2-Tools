@@ -16,6 +16,7 @@ from typing import Any, NamedTuple
 
 from ..app_meta import VERSION
 from . import theme as look
+from .i18n import mark, message, tr
 from .theme import DARK
 from .tk import (
     BooleanVar, Canvas, DISABLED, END, NORMAL, StringVar, Text, messagebox,
@@ -94,6 +95,9 @@ class TaskRunner:
         return True
 
 
+WHEEL_EVENTS = ("<MouseWheel>", "<Button-4>", "<Button-5>")
+
+
 class ScrollArea(ttk.Frame if ttk else object):
     """A column of widgets that scrolls once it no longer fits."""
 
@@ -119,7 +123,7 @@ class ScrollArea(ttk.Frame if ttk else object):
         self.content.bind("<Configure>", self._measure)
         self.canvas.bind("<Configure>", self._fit)
         top = self.winfo_toplevel()
-        for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+        for event in WHEEL_EVENTS:
             top.bind(event, self.wheel, add="+")
 
     def _measure(self, _event=None):
@@ -165,13 +169,14 @@ def open_folder(path):
         else:
             subprocess.Popen(["xdg-open", str(path)])
     except OSError as exc:
-        messagebox.showerror("Could not open folder", str(exc))
+        messagebox.showerror(tr("Could not open folder"), str(exc))
 
 
 class ToolPage:
     APP_NAME = TITLE = SUBTITLE = READY = ""
     SCROLLS = True
-    CLOSE_WARNING = "A job is still running. Close anyway?"
+    CLOSE_WARNING = mark("A job is still running. Close anyway?")
+    TRANSIENT = {"status_var", "detail_var", "log_shown"}
 
     def __init__(self, root, parent=None, on_busy_change=None):
         self.root = root
@@ -186,11 +191,11 @@ class ToolPage:
         self.started_at = None
         self.last_output = None
         self.log_shown = BooleanVar(master=root, value=False)
-        self.status_var = StringVar(master=root, value=self.READY)
+        self.status_var = StringVar(master=root, value=tr(self.READY))
         self.detail_var = StringVar(master=root)
         self.runner = TaskRunner(root, self._on_line, self._on_done)
         if not self.embedded:
-            root.title(self.TITLE)
+            root.title(tr(self.TITLE))
             root.minsize(self._px(760), self._px(560))
             root.geometry(look.initial_window_geometry(
                 root, self._px(940), self._px(720)))
@@ -216,9 +221,9 @@ class ToolPage:
         header.grid(row=0, column=0, sticky="ew")
         header.columnconfigure(0, weight=1)
         self.title_label = ttk.Label(
-            header, text=self.TITLE, style="PageTitle.TLabel")
+            header, text=tr(self.TITLE), style="PageTitle.TLabel")
         self.title_label.grid(row=0, column=0, sticky="w")
-        self.wrap(ttk.Label(header, text=self.SUBTITLE,
+        self.wrap(ttk.Label(header, text=tr(self.SUBTITLE),
                             style="PageMuted.TLabel")).grid(
             row=1, column=0, sticky="ew", pady=(px(3), 0))
 
@@ -283,13 +288,13 @@ class ToolPage:
         self.detail_var.trace_add("write", self._show_detail)
         self._show_detail()
         self.folder_btn = ttk.Button(
-            bar, text="Open folder", style="Bar.TButton",
+            bar, text=tr("Open folder"), style="Bar.TButton",
             image=self.theme.icon("folder", "text", 16), compound="left",
             command=self._open_output)
         self.folder_btn.grid(row=0, column=1, padx=(0, px(8)))
         self.folder_btn.grid_remove()
         self.log_btn = ttk.Button(
-            bar, text="Show details", style="Bar.TButton",
+            bar, text=tr("Show details"), style="Bar.TButton",
             command=self._toggle_log)
         self.log_btn.grid(row=0, column=2, padx=(0, px(8)))
         self.actions = ttk.Frame(bar, style="Bar.TFrame")
@@ -342,7 +347,7 @@ class ToolPage:
         return ttk.Label(parent, text=text, style="CardMuted.TLabel")
 
     def path_field(self, parent, label, variable, command, hint=None,
-                   button="Browse…"):
+                   button=None):
         """A path with its picker; ``hint=""`` keeps room for a later note."""
         px = self._px
         frame = ttk.Frame(parent, style="Surface.TFrame")
@@ -352,7 +357,8 @@ class ToolPage:
         entry = self.lockable(ttk.Entry(
             frame, textvariable=variable, font=self.fonts["body"], width=10))
         entry.grid(row=1, column=0, sticky="nsew", padx=(0, px(8)))
-        pick = self.lockable(ttk.Button(frame, text=button, command=command))
+        pick = self.lockable(ttk.Button(
+            frame, text=button or tr("Browse…"), command=command))
         pick.grid(row=1, column=1, sticky="ns")
 
         def show_end(*_args):
@@ -422,6 +428,44 @@ class ToolPage:
         """Where text lines up under a checkbox's label."""
         return self._px(18) + self._px(10)
 
+    # -- opening again in another language --------------------------------
+
+    def _kept_vars(self):
+        return {name: value for name, value in vars(self).items()
+                if isinstance(value, (StringVar, BooleanVar, dict))
+                and name not in self.TRANSIENT}
+
+    def state(self):
+        """What the user chose here, for a page built again."""
+        kept = {}
+        for name, value in self._kept_vars().items():
+            if isinstance(value, dict):
+                kept[name] = {key: item.get() for key, item in value.items()
+                              if isinstance(item, (StringVar, BooleanVar))}
+            else:
+                kept[name] = value.get()
+        return {"vars": kept, "log": self.log.get("1.0", "end-1c"),
+                "output": self.last_output,
+                "tab": self._open_tab() if hasattr(self, "notebook") else None}
+
+    def restore(self, state):
+        for name, value in self._kept_vars().items():
+            kept = state["vars"].get(name)
+            if isinstance(value, dict):
+                for key, item in (kept or {}).items():
+                    value[key].set(item)
+            elif kept is not None:
+                value.set(kept)
+        self.log.configure(state=NORMAL)
+        self.log.delete("1.0", END)
+        self.log.configure(state=DISABLED)
+        self._append_log(state["log"])
+        if state["tab"] is not None:
+            self.notebook.select(state["tab"])
+        if state["output"] is not None:
+            self.last_output = state["output"]
+            self.folder_btn.grid()
+
     # -- running a job ----------------------------------------------------
 
     def begin(self, kind, function, *args, **kwargs):
@@ -449,13 +493,14 @@ class ToolPage:
         self.root.bell()
 
     def fail(self, title, error):
+        reason = message(error)
         self.progress.configure(value=0)
         self.status_var.set(f"{title}.")
         self.set_status_style("BarError")
-        self.detail_var.set(str(error))
+        self.detail_var.set(reason)
         if not self.log_shown.get():
             self._toggle_log()
-        messagebox.showerror(title, str(error))
+        messagebox.showerror(title, reason)
 
     def elapsed(self):
         seconds = int(time.time() - (self.started_at or time.time()))
@@ -487,7 +532,7 @@ class ToolPage:
         else:
             self.log_frame.grid_remove()
         self.log_btn.configure(
-            text="Hide details" if showing else "Show details")
+            text=tr("Hide details") if showing else tr("Show details"))
 
     def _open_output(self):
         if self.last_output is not None:
@@ -496,7 +541,7 @@ class ToolPage:
 
     def request_close(self):
         return not self.runner.busy or messagebox.askyesno(
-            "Still working", self.CLOSE_WARNING)
+            tr("Still working"), tr(self.CLOSE_WARNING))
 
     def _on_close(self):
         if self.request_close():

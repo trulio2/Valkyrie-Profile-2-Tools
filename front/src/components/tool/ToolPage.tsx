@@ -1,3 +1,4 @@
+import useLocale from '@/modules/services/locale/useLocale'
 import type { ToolPageData } from '@/types'
 
 type ToolPageProps = {
@@ -6,17 +7,18 @@ type ToolPageProps = {
 }
 
 export default function ToolPage({ data, children }: ToolPageProps) {
+  const { t } = useLocale()
   const { title, intro, bullets, docs } = data
 
   return (
     <section className="tool-page">
-      <h1>{title}</h1>
-      {intro && <p className="tool-intro">{intro}</p>}
+      <h1>{t(title)}</h1>
+      {intro && <p className="tool-intro">{t(intro)}</p>}
 
       {bullets.length > 0 && (
         <ul className="tool-bullets">
           {bullets.map((bullet, index) => (
-            <li key={index}>{bullet.text}</li>
+            <li key={index}>{t(bullet.text)}</li>
           ))}
         </ul>
       )}
@@ -25,7 +27,7 @@ export default function ToolPage({ data, children }: ToolPageProps) {
 
       {docs.length > 0 && (
         <div className="tool-docs">
-          <h2>Reference</h2>
+          <h2>{t('components.toolPage.reference')}</h2>
           <ul>
             {docs.map((doc) => (
               <li key={doc.href}>
@@ -35,7 +37,7 @@ export default function ToolPage({ data, children }: ToolPageProps) {
                   rel="noreferrer"
                   className="link"
                 >
-                  {doc.label}
+                  {t(doc.label)}
                 </a>
               </li>
             ))}
