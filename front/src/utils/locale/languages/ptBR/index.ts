@@ -7,7 +7,7 @@ export const ptBR: ITranslations = {
     home: 'Início',
     translation: 'Tradução',
     glyphs: 'Glifos',
-    cheats: 'Trapaças',
+    cheats: 'Cheats',
     voices: 'Vozes',
     about: 'Sobre',
     changelog: 'Novidades',
@@ -30,7 +30,7 @@ export const ptBR: ITranslations = {
       hints: {
         translation: 'traduza sua ISO no navegador',
         glyphs: 'texturas de glifos para o PCSX2',
-        cheats: '23 trapaças para a ISO',
+        cheats: '23 cheats para a ISO',
         voices: '85 bancos de voz'
       },
       images: {
@@ -55,19 +55,19 @@ export const ptBR: ITranslations = {
     glyphs: {
       title: 'Texturas de glifos',
       intro:
-        'Cria uma cópia do jogo que desenha cada letra como uma textura própria, para que o PCSX2 possa trocar o texto por texturas em alta resolução. O antitrapaça é desativado na mesma cópia. As ISOs traduzidas da página Tradução já podem incluir isso.',
+        'Cria uma cópia do jogo que desenha cada letra como uma textura própria, para que o PCSX2 possa trocar o texto por texturas em alta resolução. O anti-cheat é desativado na mesma cópia. As ISOs traduzidas da página Tradução já podem incluir isso.',
       desktopOnly:
         'Exportar os glifos como arquivos PNG e transformar glifos editados em texturas ainda exige o programa para computador.',
       action: 'Criar ISO com texturas de glifos'
     },
     cheats: {
-      title: 'Trapaças',
+      title: 'Cheats',
       intro:
-        'Grava as trapaças que você escolher em uma cópia do jogo, para que funcionem sem um arquivo de trapaças do emulador. Usa o mesmo código do programa para computador, no seu navegador; a imagem do disco nunca é enviada.',
+        'Grava os cheats que você escolher em uma cópia do jogo, para que funcionem sem um arquivo de cheats do emulador. Usa o mesmo código do programa para computador, no seu navegador; a imagem do disco nunca é enviada.',
       worksOn:
         'Funciona com a versão americana, com o undub ou com uma ISO traduzida.',
       duration:
-        'Algumas trapaças levam menos de um minuto; todas juntas levam cerca de três.'
+        'Alguns cheats levam menos de um minuto; todas juntas levam cerca de três.'
     },
     voices: { title: 'Ferramenta de vozes' },
     about: {
@@ -121,7 +121,7 @@ export const ptBR: ITranslations = {
         }
       },
       unsupported:
-        'Este patch não é compatível com esta imagem de disco. Compatíveis: {sizes}. Uma imagem com trapaças ou outras alterações só pode ser modificada com o programa para computador.',
+        'Este patch não é compatível com esta imagem de disco. Compatíveis: {sizes}. Uma imagem com cheats ou outras alterações só pode ser modificada com o programa para computador.',
       checking: 'Etapa 1 de 3: verificando a imagem do disco… {percent}%',
       downloading: 'Etapa 2 de 3: baixando o patch para {name}… {percent}%',
       writing: 'Etapa 3 de 3: gravando a ISO… {percent}%',
@@ -129,17 +129,17 @@ export const ptBR: ITranslations = {
       saved: 'Pronto. {name} foi salvo e verificado.'
     },
     cheatPatcher: {
-      none: 'A ferramenta de trapaças ainda não foi publicada.',
-      enableAll: 'Ativar todas as trapaças',
-      disableAll: 'Desativar todas as trapaças',
+      none: 'A ferramenta de cheats ainda não foi publicada.',
+      enableAll: 'Ativar todos os cheats',
+      disableAll: 'Desativar todos os cheats',
       locked: '{name} precisa desta opção, então ela continua ativada.',
-      action: 'Criar ISO com trapaças',
+      action: 'Criar ISO com cheats',
       loadingPython: 'Carregando o Python no seu navegador…',
       applying: 'Aplicando {name}',
       writing: 'Gravando a ISO… {percent}%',
       saving:
-        'Pronto: {count} trapaça(s) aplicada(s). Seu navegador está salvando {name}.',
-      saved: 'Pronto: {count} trapaça(s) aplicada(s). {name} foi salvo.'
+        'Pronto: {count} cheat(s) aplicado(s). Seu navegador está salvando {name}.',
+      saved: 'Pronto: {count} cheat(s) aplicado(s). {name} foi salvo.'
     }
   },
   errors: {
@@ -154,10 +154,9 @@ export const ptBR: ITranslations = {
     noVariant: 'O patch não tem uma versão para estas opções.',
     mismatch:
       'A ISO finalizada não corresponde à soma de verificação esperada, então não foi salva.',
-    cheatList: 'Não foi possível carregar a lista de trapaças ({status}).',
+    cheatList: 'Não foi possível carregar a lista de cheats ({status}).',
     cheatPatcher:
-      'Não foi possível carregar a ferramenta de trapaças ({status}).',
-    overlappingWrites:
-      'A ferramenta de trapaças retornou gravações sobrepostas.'
+      'Não foi possível carregar a ferramenta de cheats ({status}).',
+    overlappingWrites: 'A ferramenta de cheats retornou gravações sobrepostas.'
   }
 }

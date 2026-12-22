@@ -10,7 +10,7 @@ TEXT = {
     "Home": "Início",
     "Translate": "Tradução",
     "Voices": "Vozes",
-    "Cheats": "Trapaças",
+    "Cheats": "Cheats",
     "Glyphs": "Glifos",
     "Report a problem": "Relatar um problema",
     "Language": "Idioma",
@@ -49,10 +49,10 @@ TEXT = {
     "Check for updates": "Verificar atualizações",
     "{size} MB kept to speed up builds":
         "{size} MB guardados para agilizar as criações",
-    "Add cheats to the ISO": "Adicione trapaças à ISO",
+    "Add cheats to the ISO": "Adicione cheats à ISO",
     "Write cheats into a copy of the disc.":
-        "Grave trapaças em uma cópia do disco.",
-    "Choose cheats": "Escolher trapaças",
+        "Grave cheats em uma cópia do disco.",
+    "Choose cheats": "Escolher cheats",
     "Extract, replace, undub": "Extrair, trocar, undub",
     "Swap voice lines or restore the Japanese audio.":
         "Troque as falas ou restaure o áudio japonês.",
@@ -203,10 +203,10 @@ TEXT = {
     "Build complete in {time}.": "Criação concluída em {time}.",
 
     # Cheats
-    "Cheat Patcher": "Trapaças",
+    "Cheat Patcher": "Cheats",
     "Write chosen cheats into a copy of your disc, so they can run "
     "anywhere.":
-        "Grave as trapaças escolhidas em uma cópia do seu disco, para que "
+        "Grave as cheats escolhidas em uma cópia do seu disco, para que "
         "funcionem em qualquer lugar.",
     "A patch is still running. Closing now abandons it; the unfinished "
     ".partial file is removed on the next run.\n\nClose anyway?":
@@ -218,16 +218,16 @@ TEXT = {
     "Enable all cheats": "Ativar todas",
     "Disable all cheats": "Desativar todas",
     "{count} of {total} on": "{count} de {total} ativadas",
-    "{count} cheat(s)": "{count} trapaça(s)",
+    "{count} cheat(s)": "{count} cheat(s)",
     "{cheat} needs Disable Anti-Cheat Systems, so it stays on.":
-        "{cheat} precisa de Desativar o antitrapaça, então essa opção "
+        "{cheat} precisa de Desativar o anti-cheat, então essa opção "
         "continua ativada.",
     "Writes the corrupted-save and memory-card recovery words. Turn it off "
     "for an OPL build, which is what freezes after a battle.":
         "Grava o código de recuperação de save corrompido e do memory card. "
         "Desligue para uso no OPL, que é o que trava depois de uma batalha.",
-    "Pick a cheat": "Escolha uma trapaça",
-    "Choose at least one cheat.": "Escolha pelo menos uma trapaça.",
+    "Pick a cheat": "Escolha um cheat",
+    "Choose at least one cheat.": "Escolha pelo menos um cheat.",
     "Reading the disc and rebuilding the patches…":
         "Lendo o disco e refazendo as modificações…",
     "Writing the patched regions…": "Gravando as regiões modificadas…",
@@ -262,7 +262,7 @@ TEXT = {
     "Choose a clean or patched USA ISO":
         "Escolha uma ISO americana original ou modificada",
     "Writes {name} · also turns the anti-cheat off if it is on":
-        "Grava {name} · também desativa o antitrapaça, se estiver ativo",
+        "Grava {name} · também desativa o anti-cheat, se estiver ativo",
     "Choose an ISO patched from the first tab · writes one "
     "glyph-<hash>.png per glyph and a sheet of them":
         "Escolha uma ISO modificada na primeira aba · grava um "
@@ -292,7 +292,7 @@ TEXT = {
     "Checking the ISO…": "Verificando a ISO…",
     "Could not read the ISO.": "Não foi possível ler a ISO.",
     "Glyph textures: {glyphs} · anti-cheat: {anti_cheat}":
-        "Texturas de glifos: {glyphs} · antitrapaça: {anti_cheat}",
+        "Texturas de glifos: {glyphs} · anti-cheat: {anti_cheat}",
     "already on": "já ativadas",
     "off": "desativadas",
     "already off": "já desativado",
@@ -481,7 +481,7 @@ MESSAGES = {
         "{name} é {boot} ({region}), não a versão americana ({expected})",
     "{name} already draws one texture per glyph and has anti-cheat off; "
     "use it as it is":
-        "{name} já desenha uma textura por glifo e está com o antitrapaça "
+        "{name} já desenha uma textura por glifo e está com o anti-cheat "
         "desativado; use-a como está",
     "{name} does not draw one texture per glyph; patch it first":
         "{name} não desenha uma textura por glifo; modifique-a primeiro",
@@ -570,7 +570,7 @@ MESSAGES = {
 #: ``name: (title, summary)``
 CHEATS = {
     "disable-anti-cheat": (
-        "Desativar o antitrapaça",
+        "Desativar o anti-cheat",
         "Impede a verificação que trava o jogo depois de qualquer alteração "
         "no código e pula o próprio cálculo, o que também encurta os "
         "carregamentos. Exigido pelas opções com (!) abaixo."),

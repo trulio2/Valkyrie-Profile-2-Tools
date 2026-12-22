@@ -4,7 +4,7 @@ export default class ChangelogRepository implements IChangelogRepository {
   public getEntries(): ChangelogEntry[] {
     return [
       {
-        version: '0.10.3',
+        version: '0.10.4',
         date: '2026-08-28',
         items: []
       }
