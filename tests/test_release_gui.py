@@ -330,7 +330,7 @@ class WindowSmokeTests(unittest.TestCase):
             self.assertEqual(key, app.current)
         home.workspace_summary = lambda: (True, "Workspace ready · 9 rows")
         app.show("home")
-        self.assertEqual("Ready to build",
+        self.assertEqual("Ready",
                          home.canvas.itemcget(home.state_item, "text"))
 
     def test_a_found_update_shows_its_link(self):

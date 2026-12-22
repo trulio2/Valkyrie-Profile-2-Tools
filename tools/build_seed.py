@@ -54,9 +54,10 @@ def installed(locale: str, root=None):
 
 
 def is_current(locale: str, version: str = VERSION, root=None) -> bool:
+    """Whether this version already looked for a newer cache."""
     marker = installed(locale, root)
     return bool(marker and marker.get("format") == FORMAT
-                and marker.get("version") == version)
+                and marker.get("checked", marker.get("version")) == version)
 
 
 # -- making one ---------------------------------------------------------------
@@ -91,25 +92,24 @@ def write_seed(folder, archive, locale: str, version: str = VERSION,
 
 # -- fetching one -------------------------------------------------------------
 
-def offer(locale: str, version: str = VERSION):
-    """``(name, url, size, sums url)`` of this version's cache."""
+def offer(locale: str):
+    """``(name, url, size, sums url)`` of the newest published cache."""
     from . import update_check
 
-    tag = update_check.release_tag(version)
-    data = update_check.read_answer(update_check.release_url(tag))
-    if data is None:
-        raise SeedError(f"release {tag} could not be read")
+    releases = update_check.recent_releases()
+    if releases is None:
+        raise SeedError("the releases could not be read")
     name = asset_name(locale)
-    package = update_check.asset(data, name)
-    sums = update_check.asset(data, SUMS)
-    if package is None:
-        raise SeedError(f"release {tag} has no build cache for {locale}")
-    if sums is None:
-        raise SeedError(f"release {tag} has no checksum list for it")
-    size = package.get("size")
-    return (name, package["browser_download_url"],
-            size if isinstance(size, int) and size > 0 else 0,
-            sums["browser_download_url"])
+    for data in releases:
+        package = update_check.asset(data, name)
+        sums = update_check.asset(data, SUMS)
+        if package is None or sums is None:
+            continue
+        size = package.get("size")
+        return (name, package["browser_download_url"],
+                size if isinstance(size, int) and size > 0 else 0,
+                sums["browser_download_url"])
+    raise SeedError(f"no release has a build cache for {locale}")
 
 
 def _expected(sums_url: str, name: str) -> str:
@@ -158,8 +158,7 @@ def _download(url: str, target: Path, size: int, digest: str, progress,
         raise SeedError("the download does not match its checksum")
 
 
-def _unpack(archive: Path, into: Path, locale: str, version: str,
-            cancel) -> dict:
+def _unpack(archive: Path, into: Path, locale: str, cancel) -> dict:
     try:
         package = zipfile.ZipFile(archive)
     except zipfile.BadZipFile as exc:
@@ -175,9 +174,8 @@ def _unpack(archive: Path, into: Path, locale: str, version: str,
             raise SeedError("the build cache has no manifest") from exc
         if (not isinstance(manifest, dict)
                 or manifest.get("format") != FORMAT
-                or manifest.get("locale") != locale
-                or manifest.get("version") != version):
-            raise SeedError("the build cache is for another version")
+                or manifest.get("locale") != locale):
+            raise SeedError("the build cache is not one this version reads")
         for item in members:
             if item.filename == MANIFEST:
                 continue
@@ -202,13 +200,26 @@ def _remove(path: Path) -> None:
         path.unlink(missing_ok=True)
 
 
+def _write_marker(where: Path, marker: dict) -> None:
+    temporary = where / (MARKER + ".partial")
+    with open(temporary, "w", encoding="utf-8") as handle:
+        json.dump(marker, handle, indent=1)
+    os.replace(temporary, where / MARKER)
+
+
 def fetch(locale: str, progress=print, cancel=None, version: str = VERSION,
           root=None) -> dict:
-    """Download, check and install this version's cache for *locale*."""
+    """Install the newest published cache for *locale*, if not here yet."""
     base = Path(root or SEED_ROOT)
     base.mkdir(parents=True, exist_ok=True)
-    name, url, size, sums_url = offer(locale, version)
+    name, url, size, sums_url = offer(locale)
     digest = _expected(sums_url, name)
+    here = installed(locale, base)
+    if (here and here.get("format") == FORMAT
+            and here.get("sha256") == digest):
+        here["checked"] = version
+        _write_marker(folder(locale, base), here)
+        return here
     archive = base / f".{locale}.zip.partial"
     staging = base / f".{locale}.new"
     retired = base / f".{locale}.old"
@@ -217,12 +228,13 @@ def fetch(locale: str, progress=print, cancel=None, version: str = VERSION,
     try:
         _download(url, archive, size, digest, progress, cancel)
         progress("build cache: unpacking")
-        manifest = _unpack(archive, staging, locale, version, cancel)
-        marker = {"format": FORMAT, "locale": locale, "version": version,
-                  "sha256": digest, "entries": manifest.get("entries", 0),
+        manifest = _unpack(archive, staging, locale, cancel)
+        marker = {"format": FORMAT, "locale": locale,
+                  "version": manifest.get("version", ""),
+                  "checked": version, "sha256": digest,
+                  "entries": manifest.get("entries", 0),
                   "bytes": archive.stat().st_size}
-        with open(staging / MARKER, "w", encoding="utf-8") as handle:
-            json.dump(marker, handle, indent=1)
+        _write_marker(staging, marker)
         live = folder(locale, base)
         if live.exists():
             live.rename(retired)
@@ -235,7 +247,7 @@ def fetch(locale: str, progress=print, cancel=None, version: str = VERSION,
 
 
 def prepare(locale: str, progress=print, cancel=None) -> bool:
-    """Make sure this version's cache is here; never stops a build."""
+    """Get the newest cache when there is one; never stops a build."""
     if is_current(locale):
         progress("build cache: already downloaded")
         return True
@@ -243,6 +255,9 @@ def prepare(locale: str, progress=print, cancel=None) -> bool:
     try:
         marker = fetch(locale, progress, cancel)
     except (SeedError, UpdateError, OSError) as exc:
+        if installed(locale):
+            progress(f"build cache: using the one already here ({exc})")
+            return True
         progress(f"build cache: not used ({exc}); "
                  "the build computes everything itself")
         return False
@@ -294,10 +309,9 @@ def trim(root=None, above: int = TRIM_ABOVE, to: int = TRIM_TO) -> int:
 
 
 def describe(locale: str) -> str:
-    """One line about this version's cache for *locale*."""
+    """One line about the cache for *locale*."""
     marker = installed(locale)
-    if marker and is_current(locale):
-        return (f"Downloaded for this version, "
-                f"{marker.get('bytes', 0) / 1e6:.0f} MB.")
-    return ("A small download from this version's release that makes the "
-            "first build several times faster.")
+    if marker:
+        return f"Downloaded, {marker.get('bytes', 0) / 1e6:.0f} MB."
+    return ("A small download that makes the first build several times "
+            "faster.")

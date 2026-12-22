@@ -23,6 +23,7 @@ USER_AGENT = "%s/%s" % (app_meta.PROJECT_NAME, app_meta.VERSION)
 RESPONSE_LIMIT = 2 * 1024 * 1024
 API_OVERRIDE = "VP2_UPDATE_API"
 CHECKSUMS = "SHA256SUMS"
+RECENT_RELEASES = 20
 _VERSION_RE = re.compile(r"^\d+(?:\.\d+)*$")
 
 AVAILABLE = "available"
@@ -68,20 +69,20 @@ def current_version_tuple() -> tuple:
     return parsed or (0,)
 
 
-def release_url(tag: Optional[str] = None) -> str:
-    """The API answer for *tag*, or for the latest release."""
-    override = os.environ.get(API_OVERRIDE)
-    if override:
-        if tag is None:
-            return override
-        return "%s/tags/%s" % (override.rsplit("/", 1)[0], tag)
-    base = "https://api.github.com/repos/%s/releases" % _owner_repo(
+def _releases_api() -> str:
+    return "https://api.github.com/repos/%s/releases" % _owner_repo(
         app_meta.PROJECT_URL)
-    return "%s/%s" % (base, "latest" if tag is None else "tags/" + tag)
 
 
 def latest_release_url() -> str:
-    return release_url()
+    return os.environ.get(API_OVERRIDE) or _releases_api() + "/latest"
+
+
+def recent_releases_url() -> str:
+    override = os.environ.get(API_OVERRIDE)
+    if override:
+        return override.rsplit("/", 1)[0] + "/recent"
+    return _releases_api() + "?per_page=%d" % RECENT_RELEASES
 
 
 def release_tag(version: str = app_meta.VERSION) -> str:
@@ -168,6 +169,19 @@ def read_answer(url: str, timeout: float = TIMEOUT_SECONDS):
 def asset(data: dict, name: str) -> Optional[dict]:
     """The trusted release asset called *name*, or ``None``."""
     return _asset(data, name)
+
+
+def recent_releases() -> Optional[list]:
+    """Published releases, newest version first, or ``None``."""
+    data = read_answer(recent_releases_url())
+    if not isinstance(data, list):
+        return None
+    found = [(parse_version(str(item.get("tag_name") or "")), item)
+             for item in data if isinstance(item, dict)
+             and not item.get("draft") and not item.get("prerelease")]
+    return [item for parts, item in sorted(
+        (pair for pair in found if pair[0]),
+        key=lambda pair: pair[0], reverse=True)]
 
 
 def check_latest() -> CheckResult:

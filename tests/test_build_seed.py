@@ -211,7 +211,7 @@ class FetchTests(Folder):
         slz_cache.write(self.record / "overlay", "cd" + "1" * 62, blob)
 
     def _publish(self, archive_bytes=None, sums=None, version=VERSION,
-                 names=None):
+                 names=None, newer=()):
         if archive_bytes is None:
             archive = self.folder / "made.zip"
             build_seed.write_seed(self.record, archive, self.LOCALE, version)
@@ -224,11 +224,10 @@ class FetchTests(Folder):
         self.addCleanup(server.close)
         tag = update_check.release_tag()
         names = names if names is not None else list(files)
-        files[f"tags/{tag}"] = json.dumps({
-            "tag_name": tag, "html_url": "https://example",
-            "assets": [{"name": item, "size": len(files[item]),
-                        "browser_download_url": server.base + item}
-                       for item in names]}).encode()
+        files["recent"] = json.dumps([{"tag_name": tag, "assets": [
+            {"name": item, "size": len(files[item]),
+             "browser_download_url": server.base + item}
+            for item in names]}, *newer]).encode()
         patcher = mock.patch.dict(os.environ, {
             update_check.API_OVERRIDE: server.base + "latest"})
         patcher.start()
@@ -271,11 +270,40 @@ class FetchTests(Folder):
             self._fetch()
         self.assertEqual([], self._left())
 
-    def test_a_cache_for_another_version_is_refused(self):
+    def test_a_cache_made_by_another_version_is_used(self):
         self._publish(version="0.0.1")
-        with self.assertRaisesRegex(build_seed.SeedError, "another version"):
-            self._fetch()
-        self.assertEqual([], self._left())
+        marker, _lines = self._fetch()
+        self.assertEqual("0.0.1", marker["version"])
+        self.assertTrue(build_seed.is_current(self.LOCALE, root=self.root))
+
+    def test_a_release_without_a_cache_is_passed_over(self):
+        self._publish(newer=[{"tag_name": "v999.0", "assets": []},
+                             {"tag_name": "v999.1", "draft": True}])
+        marker, _lines = self._fetch()
+        self.assertEqual(2, marker["entries"])
+
+    def test_a_new_version_keeps_an_unchanged_cache(self):
+        self._publish()
+        self._fetch()
+        self.assertFalse(build_seed.is_current(self.LOCALE, "999.0",
+                                               self.root))
+        with mock.patch.object(build_seed, "_download") as download:
+            build_seed.fetch(self.LOCALE, version="999.0", root=self.root)
+        download.assert_not_called()
+        self.assertTrue(build_seed.is_current(self.LOCALE, "999.0",
+                                              self.root))
+
+    def test_an_earlier_cache_stays_in_use_when_none_can_be_read(self):
+        self._publish()
+        self._fetch()
+        lines = []
+        with mock.patch.object(build_seed, "SEED_ROOT", self.root), \
+                mock.patch.object(build_seed, "is_current",
+                                  return_value=False), \
+                mock.patch.object(update_check, "read_answer",
+                                  return_value=None):
+            self.assertTrue(build_seed.prepare(self.LOCALE, lines.append))
+        self.assertIn("already here", lines[-1])
 
     def test_an_unexpected_file_is_refused(self):
         buffer = io.BytesIO()
@@ -291,7 +319,7 @@ class FetchTests(Folder):
 
     def test_a_release_without_this_language_says_so(self):
         self._publish(names=[build_seed.SUMS])
-        with self.assertRaisesRegex(build_seed.SeedError, "no build cache"):
+        with self.assertRaisesRegex(build_seed.SeedError, "no release has"):
             self._fetch()
 
     def test_prepare_never_stops_a_build(self):
@@ -374,7 +402,8 @@ class RuntimeStampTests(Folder):
     def _tree(self):
         tools = self.folder / "tools"
         for name in ("scripts/build.py", "ui/home.py", "translate_gui.py",
-                     "voice_patcher/gui.py", "updater.py", "update_check.py"):
+                     "voice_patcher/gui.py", "updater.py", "update_check.py",
+                     "app_meta.py"):
             (tools / name).parent.mkdir(parents=True, exist_ok=True)
             (tools / name).write_text("one", encoding="utf-8")
         data = self.folder / "data"
@@ -386,7 +415,7 @@ class RuntimeStampTests(Folder):
         tools, data = self._tree()
         before = release_assets.runtime_digest(tools, data)
         for name in ("ui/home.py", "translate_gui.py", "voice_patcher/gui.py",
-                     "updater.py", "update_check.py"):
+                     "updater.py", "update_check.py", "app_meta.py"):
             (tools / name).write_text("two", encoding="utf-8")
         self.assertEqual(before, release_assets.runtime_digest(tools, data))
         (tools / "scripts/build.py").write_text("two", encoding="utf-8")
@@ -483,6 +512,9 @@ class ReleaseAssetTests(Folder):
         self.assertEqual("stale", states["web-patch-pt-BR.zip"])
         self.assertEqual("stale", states["web-patch-glyphs.zip"])
         self.assertEqual("current", states["web-patch-en-US.zip"])
+        with mock.patch.object(release_assets, "VERSION", "999.0"):
+            self.assertEqual({"current"}, {a["state"] for a in
+                             release_assets.plan(self.sources, self.output)})
         code, made = self._run(force=True)
         self.assertIn("web-patch-glyphs.zip", made)
 

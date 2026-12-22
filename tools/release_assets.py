@@ -26,6 +26,7 @@ DEFAULT_OUTPUT = PROJECT_ROOT / "release"
 DEPLOY_WORKFLOW = "deploy.yml"
 UNSHIPPED = {"replacements"}
 WINDOW_FILES = {"gui.py", "updater.py", "update_check.py"}
+RELEASE_FILES = {"app_meta.py", "build_seed.py", "release_assets.py"}
 
 
 class AssetError(Exception):
@@ -78,11 +79,12 @@ def window_only(name: str) -> bool:
 
 def runtime_digest(tools: Path = PROJECT_ROOT / "tools",
                    data: Path = DATA_DIR) -> str:
-    """The code and data a build reads; window-only modules do not count."""
-    digest = hashlib.sha256(VERSION.encode("ascii") + b"\0")
+    """The code and data a build reads, whatever the version is called."""
+    digest = hashlib.sha256()
     for item in sorted(tools.rglob("*.py")):
         name = item.relative_to(tools).as_posix()
-        if "__pycache__" in item.parts or window_only(name):
+        if ("__pycache__" in item.parts or window_only(name)
+                or name in RELEASE_FILES):
             continue
         digest.update(name.encode("utf-8") + b"\0")
         row_cache._file_digest(digest, os.fspath(item))
@@ -149,8 +151,7 @@ def plan(sources, output: Path, languages=None) -> list[dict]:
         known = record.get(asset["name"], {})
         if not path.is_file():
             asset["state"] = "missing"
-        elif (known.get("stamp") != asset["stamp"]
-              or known.get("version") != VERSION):
+        elif known.get("stamp") != asset["stamp"]:
             asset["state"] = "stale"
         else:
             asset["state"] = "current"

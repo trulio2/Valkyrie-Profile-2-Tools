@@ -119,7 +119,7 @@ def describe_disc(path: Path, expected_region: str) -> tuple[str, str]:
 
 
 def build_with_cache(locale, fetch, *args, **kwargs):
-    """Fetch this version's build cache when asked, then build."""
+    """Fetch the newest build cache when asked, then build."""
     if fetch:
         build_seed.prepare(locale, progress=lambda line: print(line,
                                                              flush=True))
