@@ -437,11 +437,16 @@ def compress(src, mode=1, optimal=True, target_size=None, *, cache_dir=None):
         return _compress_uncached(src, mode=mode, optimal=optimal,
                                   target_size=target_size)
     key = _cache_key(src, mode, optimal, target_size)
+    default = cache_dir is None
     blob = slz_cache.cached(
         active_dir, key,
         lambda: _compress_uncached(src, mode=mode, optimal=optimal,
                                    target_size=target_size),
-        seeds=(_TRACKED_CACHE_DIR,) if cache_dir is None else ())
+        seeds=(_TRACKED_CACHE_DIR,) if default else (),
+        checked=slz_cache.seed_folders("slz") if default else (),
+        accept=lambda blob: slz_cache.reproduces(
+            blob, src, mode, body_size=target_size),
+        kind="slz" if default else None)
     _trace_cache_key(key)
     return blob
 

@@ -60,6 +60,14 @@ jobs:
             [ -e "$archive" ] && unzip -q -o "$archive" -d front/dist/patch
           done
           python3 tools/web_patch.py index front/dist/patch
+          newest=$(gh release list --limit 1 --json tagName --jq '.[0].tagName')
+          for manifest in front/dist/patch/*/manifest.json; do
+            [ -e "$manifest" ] || continue
+            made=$(python3 -c "import json, sys; print(json.load(open(sys.argv[1]))['version'])" "$manifest")
+            if [ "v$made" != "$newest" ]; then
+              echo "::warning::$manifest was made for $made, but the newest release is $newest. Run release_assets.py --upload for it."
+            fi
+          done
 
       - name: Setup Pages
         uses: actions/configure-pages@v6

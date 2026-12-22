@@ -94,7 +94,8 @@ class LauncherLogicTests(unittest.TestCase):
                 sys.frozen = previous
         self.assertEqual("timer", timer)
         self.assertEqual([(tools_launcher.UPDATE_DELAY_MS, callback)], calls)
-        self.assertGreaterEqual(tools_launcher.UPDATE_DELAY_MS, 15_000)
+        self.assertGreaterEqual(tools_launcher.UPDATE_DELAY_MS, 2_000)
+        self.assertLessEqual(tools_launcher.UPDATE_DELAY_MS, 10_000)
 
     def test_window_is_centred_and_never_uses_the_withdrawn_sentinel(self):
         class Screen:
@@ -214,8 +215,12 @@ class ReleaseSpecTests(unittest.TestCase):
 
     def test_icon_and_backdrop_are_bundled(self):
         self.assertIn("icon=", self.spec)
-        for name in (launcher.ICON_ICO, launcher.ICON_PNG,
-                     launcher.BACKDROP_PNG):
+        from tools.scripts.public_release import RELEASE_ARTWORK
+        from tools.ui import theme
+
+        names = (theme.ICON_ICO, theme.ICON_PNG, *theme.HERO_PNGS.values())
+        self.assertEqual(sorted(names), sorted(RELEASE_ARTWORK))
+        for name in names:
             self.assertTrue((ROOT / name).is_file(), name)
             self.assertIn(name, self.spec)
 
@@ -257,62 +262,185 @@ class WindowSmokeTests(unittest.TestCase):
         root.withdraw()
         try:
             app = tools_launcher.App(root)
+            self.assertEqual("home", app.current)
+            self.assertEqual({}, app.apps)
+            self.assertEqual(
+                ["home", "translate", "voices", "cheats", "glyphs"],
+                [key for _heading, items in tools_launcher.NAVIGATION
+                 for key, _label in items],
+            )
+            self.assertIn(tools_launcher.app_meta.VERSION,
+                          app.version_label.cget("text"))
+            self.assertNotIn(tools_launcher.app_meta.VERSION, root.title())
+            root.update_idletasks()
+            self.assertEqual(1, len({item.button.winfo_rootx()
+                                     for item in app.nav_buttons.values()}))
+
+            app.home.start_btn.invoke()
             self.assertEqual("translate", app.current)
             self.assertEqual(
                 tools_launcher.translate_gui.SHORT_NAME,
-                app.apps["translate"].canvas.itemcget(
-                    app.apps["translate"].title_item, "text"),
-            )
-            self.assertEqual(
-                ["translate", "voices", "cheats", "glyphs"],
-                [item[0] for item in tools_launcher.NAVIGATION],
-            )
-            self.assertIn("v" + tools_launcher.app_meta.VERSION,
-                          app.footer_link.master.winfo_children()[0].cget("text"))
-            self.assertNotIn(tools_launcher.app_meta.VERSION, root.title())
+                app.apps["translate"].title_label.cget("text"))
 
-            for item in app.nav_buttons.values():
-                self.assertEqual(0, int(item.icon_label.grid_info()["column"]))
-                self.assertEqual(1, int(item.text_label.grid_info()["column"]))
-                self.assertEqual(3, int(item.icon_label.cget("width")))
-            root.update_idletasks()
-            self.assertEqual(1, len({item.icon_label.winfo_rootx()
-                                     for item in app.nav_buttons.values()}))
-            self.assertEqual(1, len({item.text_label.winfo_rootx()
-                                     for item in app.nav_buttons.values()}))
-
-            app.apps["translate"]._set_busy(True)
+            app.apps["translate"].set_busy(True)
             self.assertTrue(all(item.disabled
                                 for item in app.nav_buttons.values()))
             self.assertFalse(app.show("voices"))
             self.assertEqual("translate", app.current)
 
-            app.apps["translate"]._set_busy(False)
+            app.apps["translate"].set_busy(False)
             self.assertFalse(any(item.disabled
                                  for item in app.nav_buttons.values()))
             app.nav_buttons["voices"].invoke()
             self.assertEqual("voices", app.current)
             self.assertEqual(
                 tools_launcher.tool_gui("voices").SHORT_NAME,
-                app.apps["voices"].canvas.itemcget(
-                    app.apps["voices"].title_item, "text"),
+                app.apps["voices"].title_label.cget("text"),
             )
             app.show("cheats")
             self.assertEqual("cheats", app.current)
             self.assertEqual(
                 tools_launcher.tool_gui("cheats").SHORT_NAME,
-                app.apps["cheats"].canvas.itemcget(
-                    app.apps["cheats"].title_item, "text"),
+                app.apps["cheats"].title_label.cget("text"),
             )
             app.show("glyphs")
             self.assertEqual("glyphs", app.current)
             self.assertEqual(
                 tools_launcher.tool_gui("glyphs").SHORT_NAME,
-                app.apps["glyphs"].canvas.itemcget(
-                    app.apps["glyphs"].title_item, "text"),
+                app.apps["glyphs"].title_label.cget("text"),
             )
         finally:
             root.destroy()
+
+    def test_home_opens_every_tool_and_follows_the_workspace(self):
+        from unittest import mock
+
+        root = _window()
+        self.addCleanup(root.destroy)
+        with mock.patch.object(tools_launcher.translate_gui,
+                               "workspace_summary",
+                               return_value=(False, "Workspace not prepared")):
+            app = tools_launcher.App(root)
+        home = app.home
+        self.assertEqual("Workspace not prepared",
+                         home.canvas.itemcget(home.state_item, "text"))
+        for key, card in home.cards.items():
+            app.show("home")
+            card.link.invoke()
+            self.assertEqual(key, app.current)
+        home.workspace_summary = lambda: (True, "Workspace ready · 9 rows")
+        app.show("home")
+        self.assertEqual("Ready to build",
+                         home.canvas.itemcget(home.state_item, "text"))
+
+    def test_a_found_update_shows_its_link(self):
+        import queue
+        from unittest import mock
+
+        from tools import update_check
+
+        root = _window()
+        self.addCleanup(root.destroy)
+        app = tools_launcher.App(root)
+        self.assertEqual("", app.update_link.winfo_manager())
+        release = update_check.ReleaseInfo(
+            tag="v9.9.9", version="9.9.9",
+            html_url="https://example.invalid/release", parts=(9, 9, 9))
+        app._update_queue = queue.Queue()
+        app._update_polls, app._update_manual = 0, False
+        app._update_queue.put(
+            update_check.CheckResult(update_check.AVAILABLE, release))
+        with mock.patch.object(app, "offer_update") as offer:
+            app._poll_update()
+            offer.assert_called_once_with(release)
+            self.assertEqual("grid", app.update_link.winfo_manager())
+            self.assertIn("9.9.9", app.update_link.cget("text"))
+            app.update_link.invoke()
+        self.assertEqual(2, offer.call_count)
+
+    def test_a_home_card_keeps_its_hover_over_its_own_text(self):
+        from unittest import mock
+
+        root = _window()
+        self.addCleanup(root.destroy)
+        errors = []
+        root.report_callback_exception = lambda *info: errors.append(info)
+        app = tools_launcher.App(root)
+        card = app.home.cards["voices"]
+        label = card.parts[1][0]
+        card._hover(True)
+        with mock.patch.object(card.frame, "winfo_containing",
+                               return_value=label):
+            card.frame.event_generate("<Leave>", rootx=1, rooty=1)
+        self.assertTrue(card.frame.instate(["active"]))
+        with mock.patch.object(card.frame, "winfo_containing",
+                               return_value=None):
+            card.frame.event_generate("<Leave>", rootx=1, rooty=1)
+        self.assertFalse(card.frame.instate(["active"]))
+        self.assertEqual([], errors)
+
+    def test_the_kept_build_cache_can_be_cleared_from_home(self):
+        from unittest import mock
+
+        root = _window()
+        self.addCleanup(root.destroy)
+        app = tools_launcher.App(root)
+        home = app.home
+        home.set_cache_status(0)
+        self.assertEqual("hidden",
+                         home.canvas.itemcget(home.cache_btn_item, "state"))
+        home.set_cache_status(5_000_000)
+        self.assertEqual("normal",
+                         home.canvas.itemcget(home.cache_btn_item, "state"))
+        self.assertIn("5 MB", home.canvas.itemcget(home.cache_item, "text"))
+        with mock.patch.object(tools_launcher.messagebox, "askyesno",
+                               return_value=True) as ask, \
+                mock.patch.object(app, "_measure_cache") as measure:
+            home.cache_btn.invoke()
+            measure.assert_called_once_with(clear=True)
+            app.busy_tools.add("translate")
+            home.cache_btn.invoke()
+        self.assertEqual(1, ask.call_count)
+        self.assertEqual(1, measure.call_count)
+
+    def test_each_tab_shows_only_its_own_action(self):
+        root = _window()
+        self.addCleanup(root.destroy)
+        app = tools_launcher.App(root)
+        for key in ("voices", "glyphs"):
+            app.show(key)
+            page = app.apps[key]
+            for index in range(3):
+                page.notebook.select(index)
+                page._tab_changed()
+                with self.subTest(tool=key, tab=index):
+                    self.assertEqual(
+                        [index], [place for place, button
+                                  in enumerate(page.tab_buttons)
+                                  if button.winfo_manager()])
+
+    def test_a_wrapped_note_settles_whatever_its_length(self):
+        import subprocess
+
+        _window().destroy()
+        note = "Workspace ready · 10,619 reference rows · English + Japanese"
+        script = (
+            "import sys\n"
+            "from tkinter import Tk\n"
+            "import vp2_tools\n"
+            "vp2_tools.translate_gui.workspace_summary = "
+            "lambda *_: (True, sys.argv[1])\n"
+            "root = Tk(); root.withdraw()\n"
+            "vp2_tools.App(root).show('translate')\n"
+            "root.update_idletasks()\n")
+        for text in (note, note[:40], note * 3):
+            with self.subTest(length=len(text)):
+                try:
+                    subprocess.run([sys.executable, "-c", script, text],
+                                   cwd=ROOT, check=True, timeout=20,
+                                   capture_output=True)
+                except subprocess.TimeoutExpired:
+                    self.fail("the window never finished its layout")
 
     def test_window_constructs(self):
         try:
@@ -588,9 +716,10 @@ class WindowTests(unittest.TestCase):
                 self.app._start_build()
 
         self.assertEqual(1, len(started))
-        (kind, function, usa, pack), keywords = started[0]
+        (kind, function, locale, _fetch, usa, pack), keywords = started[0]
         self.assertEqual("build", kind)
-        self.assertIs(launcher.build_iso, function)
+        self.assertIs(launcher.build_with_cache, function)
+        self.assertEqual("sv-SE", locale)
         self.assertEqual(ROOT / "translations" / "sv-SE", pack)
         self.assertEqual("disc.sv-SE.iso", Path(keywords["output"]).name)
 
@@ -618,7 +747,7 @@ class WindowTests(unittest.TestCase):
                                    return_value=image), \
                     mock.patch.object(launcher, "workspace_summary",
                                       return_value=(True, "ready")), \
-                    mock.patch.object(self.app, "_set_busy"), \
+                    mock.patch.object(self.app, "set_busy"), \
                     mock.patch.object(self.app.runner, "start",
                                       side_effect=lambda *a, **k:
                                           started.append((a, k))):
@@ -630,20 +759,20 @@ class WindowTests(unittest.TestCase):
         for widget, _idle in self.app.locked:
             self.assertNotEqual("disabled", str(widget.cget("state")))
 
-        self.app._set_busy(True)
+        self.app.set_busy(True)
         for widget, _idle in self.app.locked:
             with self.subTest(widget=str(widget)):
                 self.assertEqual("disabled", str(widget.cget("state")))
 
-        self.app._set_busy(False)
+        self.app.set_busy(False)
         for widget, idle in self.app.locked:
             with self.subTest(widget=str(widget)):
                 self.assertEqual(idle, str(widget.cget("state")))
 
     def test_the_language_dropdown_never_becomes_typable(self):
         """Re-enabling must restore readonly, not normal."""
-        self.app._set_busy(True)
-        self.app._set_busy(False)
+        self.app.set_busy(True)
+        self.app.set_busy(False)
         self.assertEqual("readonly",
                          str(self.app.language_combo.cget("state")))
 
@@ -653,10 +782,11 @@ class WindowTests(unittest.TestCase):
                              ("resources", self.app.only_btn),
                              ("build", self.app.build_btn),
                              ("verify", self.app.verify_chk),
+                             ("build cache", self.app.seed_chk),
                              ("corrupt-save", self.app.corrupt_save_chk)):
             with self.subTest(control=name):
                 self.assertIn(str(widget), locked)
-        self.assertEqual(11, len(self.app.locked))
+        self.assertEqual(12, len(self.app.locked))
 
     def test_verification_is_off_until_asked_for(self):
         """The slow read-back pass is opt-in, so a build finishes sooner."""
@@ -665,8 +795,39 @@ class WindowTests(unittest.TestCase):
     def test_there_is_one_action_and_it_is_the_build(self):
         """Preparing is part of building, so it is not a button any more."""
         self.assertFalse(hasattr(self.app, "prepare_btn"))
-        self.assertNotIn("prepare", self.app.items)
-        self.assertIn("build", self.app.items)
+        self.assertEqual([self.app.build_btn],
+                         self.app.actions.winfo_children())
+
+    def test_a_finished_build_offers_its_folder_without_a_dialog(self):
+        from unittest import mock
+
+        output = ROOT / "build" / "disc.pt-BR.iso"
+        self.assertEqual("", self.app.folder_btn.winfo_manager())
+        with mock.patch.object(launcher.messagebox, "askyesno") as asked:
+            self.app._on_done("build", output, None)
+        asked.assert_not_called()
+        self.assertEqual("grid", self.app.folder_btn.winfo_manager())
+        self.assertEqual(str(output), self.app.detail_var.get())
+        with mock.patch("tools.ui.page.open_folder") as opened:
+            self.app.folder_btn.invoke()
+        opened.assert_called_once_with(output.parent)
+
+        with mock.patch.object(self.app.runner, "start"):
+            self.app.begin("build", None)
+        self.assertEqual("", self.app.folder_btn.winfo_manager())
+
+    def test_a_failed_build_opens_the_details(self):
+        from unittest import mock
+
+        with mock.patch.object(launcher.messagebox, "showerror") as shown:
+            self.app._on_done("build", None, ValueError("no room"))
+        shown.assert_called_once_with("Build failed", "no room")
+        self.assertTrue(self.app.log_shown.get())
+        self.assertEqual("BarError.TLabel",
+                         str(self.app.status_label.cget("style")))
+        self.app.status_var.set("Choose a disc")
+        self.assertEqual("Bar.TLabel",
+                         str(self.app.status_label.cget("style")))
 
     def test_the_workspace_line_survives_the_button(self):
         self.app._refresh_workspace()

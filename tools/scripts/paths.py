@@ -81,12 +81,22 @@ def output_root() -> Path:
     return Path.cwd()
 
 def _cache_root() -> Path:
-    """Where compression results are kept between resources."""
-    if FROZEN and not os.environ.get("VP2_STATE_ROOT"):
-        temporary = Path(tempfile.mkdtemp(prefix="vp2-build-cache-"))
-        atexit.register(shutil.rmtree, temporary, ignore_errors=True)
-        return temporary
+    """Where compression results are kept between builds."""
+    if FROZEN:
+        return _writable_root() / "cache"
     return PROJECT_ROOT / "workspace" / "internal" / ".cache"
 
 
+def _scratch_root() -> Path:
+    """Where large per-run state goes; a packaged run removes it at exit."""
+    if FROZEN:
+        temporary = Path(tempfile.mkdtemp(prefix="vp2-build-cache-"))
+        atexit.register(shutil.rmtree, temporary, ignore_errors=True)
+        return temporary
+    return CACHE_ROOT
+
+
 CACHE_ROOT = _cache_root()
+SCRATCH_ROOT = _scratch_root()
+
+SEED_ROOT = WORKSPACE_DIR / "build-cache"

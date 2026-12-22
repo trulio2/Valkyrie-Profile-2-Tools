@@ -126,4 +126,8 @@ def compress(source, mode, next_offset=0):
     key = slz_cache.name(_CACHE_NAMESPACE, source, mode, next_offset)
     return slz_cache.cached(
         store, key,
-        lambda: _compress_uncached(source, mode, next_offset))
+        lambda: _compress_uncached(source, mode, next_offset),
+        checked=slz_cache.seed_folders("overlay"),
+        accept=lambda blob: slz_cache.reproduces(
+            blob, source, mode, next_offset),
+        kind="overlay")

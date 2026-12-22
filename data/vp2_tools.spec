@@ -48,7 +48,9 @@ ICON = ROOT / "images" / "vp2_release.ico"
 ARTWORK = (
     "images/vp2_release.ico",
     "images/vp2_release.png",
-    "images/vp2_release_bg.png",
+    "images/vp2_release_hero.png",
+    "images/vp2_release_hero@1.5x.png",
+    "images/vp2_release_hero@2x.png",
 )
 UNUSED_TCL_TREES = ("_tcl_data/tzdata", "_tcl_data/msgs", "_tk_data/msgs")
 

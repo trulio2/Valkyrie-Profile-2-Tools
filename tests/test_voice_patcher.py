@@ -935,40 +935,36 @@ class LayoutTests(unittest.TestCase):
 
 
 class GuiStyleTests(unittest.TestCase):
-    @unittest.skipIf(gui.TK_IMPORT_ERROR is not None, "Tkinter unavailable")
+    def setUp(self):
+        if gui.TK_IMPORT_ERROR is not None:
+            self.skipTest("Tkinter unavailable")
+        import tkinter
+        try:
+            self.root = tkinter.Tk()
+        except tkinter.TclError as exc:
+            self.skipTest("no usable Tk display: %s" % exc)
+        self.root.withdraw()
+        self.addCleanup(self.root.destroy)
+        gui.apply_dark_theme(self.root)
+        self.style = gui.ttk.Style(self.root)
+
     def test_notebook_border_does_not_inherit_clam_light_colors(self):
-        root = mock.Mock()
-        style = mock.Mock()
-        with mock.patch.object(gui.ttk, "Style", return_value=style):
-            gui.apply_dark_theme(root)
+        self.assertEqual("0", str(
+            self.style.lookup("TNotebook", "borderwidth")))
+        self.assertEqual("flat", str(self.style.lookup("TNotebook", "relief")))
+        for name in ("bordercolor", "lightcolor", "darkcolor"):
+            self.assertEqual(gui.DARK["bg"], str(
+                self.style.lookup("TNotebook", name)))
 
-        notebook = next(
-            call.kwargs for call in style.configure.call_args_list
-            if call.args == ("TNotebook",)
-        )
-        self.assertEqual(0, notebook["borderwidth"])
-        self.assertEqual("flat", notebook["relief"])
-        self.assertEqual(gui.DARK["bg"], notebook["bordercolor"])
-        self.assertEqual(gui.DARK["bg"], notebook["lightcolor"])
-        self.assertEqual(gui.DARK["bg"], notebook["darkcolor"])
-
-    @unittest.skipIf(gui.TK_IMPORT_ERROR is not None, "Tkinter unavailable")
     def test_checkbox_hover_and_disabled_background_stays_dark(self):
-        root = mock.Mock()
-        style = mock.Mock()
-        with mock.patch.object(gui.ttk, "Style", return_value=style):
-            gui.apply_dark_theme(root)
+        for state in ("disabled", "pressed", "active"):
+            self.assertEqual(gui.DARK["surface"], str(self.style.lookup(
+                "Chip.TCheckbutton", "background", [state])))
 
-        checkbutton = next(
-            call.kwargs for call in style.map.call_args_list
-            if call.args == ("Chip.TCheckbutton",)
-        )
-        self.assertEqual(
-            [("disabled", gui.DARK["surface"]),
-             ("pressed", gui.DARK["surface"]),
-             ("active", gui.DARK["surface"])],
-            checkbutton["background"],
-        )
+    def test_the_theme_is_installed_once_per_window(self):
+        images = dict(self.root._vp2_theme.images)
+        gui.apply_dark_theme(self.root)
+        self.assertEqual(images, self.root._vp2_theme.images)
 
 
 class ExtractionTests(unittest.TestCase):

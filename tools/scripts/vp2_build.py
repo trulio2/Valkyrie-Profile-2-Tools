@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 from .paths import (
-    BUILD_DIR, CACHE_ROOT, DATA_DIR, PROJECT_ROOT, WORKSPACE_DIR,
+    BUILD_DIR, DATA_DIR, PROJECT_ROOT, SCRATCH_ROOT, WORKSPACE_DIR,
 )
 from . import vp2_build_parallel as build_parallel
 from . import vp2_iso_buffer as iso_buffer
@@ -486,7 +486,7 @@ def main():
                              'themselves wants. VP2_ROW_CACHE=0 and '
                              'VP2_ROW_CACHE_BYTES=0 do the same thing.')
     parser.add_argument('--preinstall-cache',
-                        default=str(CACHE_ROOT / 'preinstall'),
+                        default=str(SCRATCH_ROOT / 'preinstall'),
                         help='Directory holding cached pre-installed ISOs. '
                              '(default: %(default)s).')
     args = parser.parse_args()

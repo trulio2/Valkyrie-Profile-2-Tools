@@ -140,6 +140,10 @@ jobs:
           path: artifacts
           merge-multiple: true
 
+      - name: Write checksums for the updater
+        working-directory: artifacts
+        run: sha256sum ValkyrieProfile2-* > SHA256SUMS && cat SHA256SUMS
+
       - name: Show what is being published
         run: ls -l artifacts/
 

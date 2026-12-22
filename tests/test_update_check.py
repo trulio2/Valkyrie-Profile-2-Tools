@@ -158,24 +158,22 @@ class FetchLatestReleaseTests(unittest.TestCase):
 
 
 class WorkerTests(unittest.TestCase):
-    def test_worker_posts_none_when_there_is_no_update(self):
-        sink = queue.Queue()
-        with mock.patch.object(
-                update_check, "fetch_latest_release",
-                return_value=None):
-            update_check.worker(sink)
-        self.assertIsNone(sink.get_nowait())
+    def test_worker_posts_the_check_result(self):
+        for state in (update_check.FAILED, update_check.CURRENT,
+                      update_check.AVAILABLE):
+            sink = queue.Queue()
+            result = update_check.CheckResult(state)
+            with mock.patch.object(update_check, "check_latest",
+                                   return_value=result):
+                update_check.worker(sink)
+            self.assertIs(result, sink.get_nowait())
 
-    def test_worker_posts_a_release_when_available(self):
+    def test_worker_posts_a_failure_when_the_check_breaks(self):
         sink = queue.Queue()
-        release = update_check.ReleaseInfo(
-            tag="v9.9.9", version="9.9.9",
-            html_url="https://example", parts=(9, 9, 9))
-        with mock.patch.object(
-                update_check, "fetch_latest_release",
-                return_value=release):
+        with mock.patch.object(update_check, "check_latest",
+                               side_effect=RuntimeError("boom")):
             update_check.worker(sink)
-        self.assertIs(release, sink.get_nowait())
+        self.assertEqual(update_check.FAILED, sink.get_nowait().state)
 
 
 class ReleaseBuildDetectionTests(unittest.TestCase):

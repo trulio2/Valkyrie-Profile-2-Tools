@@ -17,30 +17,34 @@ import threading
 import webbrowser
 
 from tools import app_meta, translate_gui
+from tools.ui import theme as look
+from tools.ui.home import HomePage
+from tools.ui.tk import TK_IMPORT_ERROR, Tk, messagebox, ttk
 
 
-try:
-    from tkinter import Tk
-    from tkinter import ttk
-except ImportError as exc:  # pragma: no cover - depends on the Python build
-    TK_IMPORT_ERROR = exc
-    Tk = ttk = None
-else:
-    TK_IMPORT_ERROR = None
-
-
-UPDATE_DELAY_MS = 15_000
+UPDATE_DELAY_MS = 4_000
+UPDATE_POLL_MS = 250
 GUI_MODULES = {
     "translate": "tools.translate_gui",
     "voices": "tools.voice_patcher.gui",
     "cheats": "tools.cheat_patcher.gui",
     "glyphs": "tools.glyph_patcher.gui",
 }
+HOME = "home"
 NAVIGATION = (
-    ("translate", "▤", "Translate"),
-    ("voices", "♫", "Voices"),
-    ("cheats", "⚙", "Cheats"),
-    ("glyphs", "Aa", "Glyphs"),
+    ("HOME", (
+        (HOME, "Home"),
+    )),
+    ("TOOLS", (
+        ("translate", "Translate"),
+        ("voices", "Voices"),
+        ("cheats", "Cheats"),
+        ("glyphs", "Glyphs"),
+    )),
+)
+LINKS = (
+    ("report", "Report a problem", app_meta.PROJECT_URL + "/issues"),
+    ("external", "GitHub", app_meta.PROJECT_URL),
 )
 
 
@@ -57,54 +61,38 @@ def _schedule_update_check(root, callback):
 
 
 class NavigationItem:
-    """One sidebar row with independently aligned icon and text columns."""
+    """One sidebar row."""
 
-    def __init__(self, parent, icon, label, command):
-        self.command = command
+    def __init__(self, parent, theme, icon, label, command):
+        def image(colour):
+            return theme.icon(icon, colour, 17)
+
         self.selected = False
         self.disabled = False
-        self.frame = ttk.Frame(
-            parent, style="Nav.TFrame", padding=(10, 10))
-        self.frame.columnconfigure(1, weight=1)
-        self.icon_label = ttk.Label(
-            self.frame, text=icon, width=3, anchor="center",
-            style="NavIcon.TLabel",
-        )
-        self.icon_label.grid(row=0, column=0, sticky="ns", padx=(0, 8))
-        self.text_label = ttk.Label(
-            self.frame, text=label, anchor="w", style="NavText.TLabel")
-        self.text_label.grid(row=0, column=1, sticky="ew")
-        for widget in (self.frame, self.icon_label, self.text_label):
-            widget.bind("<Button-1>", self._invoke)
-            widget.configure(cursor="hand2")
+        self.plain = (image("muted"), "disabled", image("disabled"),
+                      "active", image("text"))
+        self.marked = (image("accent"), "disabled", image("accent"))
+        self.button = ttk.Button(
+            parent, text="  " + label, image=self.plain, compound="left",
+            style="Nav.TButton", command=command, cursor="hand2")
 
     def grid(self, **kwargs):
-        self.frame.grid(**kwargs)
+        self.button.grid(**kwargs)
 
     def invoke(self):
-        if not self.disabled:
-            self.command()
-
-    def _invoke(self, _event=None):
-        self.invoke()
+        self.button.invoke()
 
     def set_selected(self, selected):
         self.selected = bool(selected)
-        self._sync_style()
+        self.button.configure(
+            style="NavSelected.TButton" if selected else "Nav.TButton",
+            image=self.marked if selected else self.plain)
 
     def set_disabled(self, disabled):
         self.disabled = bool(disabled)
-        cursor = "arrow" if self.disabled else "hand2"
-        for widget in (self.frame, self.icon_label, self.text_label):
-            widget.configure(cursor=cursor)
-        self._sync_style()
-
-    def _sync_style(self):
-        prefix = ("Selected" if self.selected else
-                  "Disabled" if self.disabled else "Nav")
-        self.frame.configure(style=f"{prefix}.TFrame")
-        self.icon_label.configure(style=f"{prefix}Icon.TLabel")
-        self.text_label.configure(style=f"{prefix}Text.TLabel")
+        self.button.configure(
+            state="disabled" if disabled else "normal",
+            cursor="arrow" if disabled else "hand2")
 
 
 class App:
@@ -112,148 +100,252 @@ class App:
 
     def __init__(self, root):
         self.root = root
-        self.scale = translate_gui.apply_dpi_scaling(root)
-        self.fonts = translate_gui.apply_dark_theme(root, self.scale)
+        self.theme = look.theme(root)
         self.current = None
         self.pages = {}
         self.apps = {}
         self.nav_buttons = {}
         self.busy_tools = set()
+        self.update_dialog = None
+        self.pending_release = None
+        self.update_offered = False
+        self._update_queue = None
 
+        px = self.theme.px
         root.title(app_meta.WINDOW_TITLE)
-        width, height = int(1120 * self.scale), int(850 * self.scale)
-        root.minsize(int(920 * self.scale), int(700 * self.scale))
-        root.geometry(translate_gui.initial_window_geometry(
-            root, width, height))
-        translate_gui.apply_window_icon(root)
-        self._configure_styles()
+        root.minsize(px(900), px(620))
+        root.geometry(look.initial_window_geometry(root, px(1120), px(720)))
+        look.apply_window_icon(root)
         self._build_shell()
         root.protocol("WM_DELETE_WINDOW", self._on_close)
-        self.show("translate")
+        self.show(HOME)
         self._update_after = _schedule_update_check(
             self.root, self._check_for_updates)
-
-    def _configure_styles(self):
-        style = ttk.Style(self.root)
-        ui = translate_gui.ui_font_family()
-        dark = translate_gui.DARK
-        style.configure("Sidebar.TFrame", background="#101218")
-        style.configure(
-            "Brand.TLabel", background="#101218", foreground=dark["text"],
-            font=(ui, 15, "bold"),
-        )
-        for prefix, background, foreground, weight in (
-                ("Nav", "#101218", dark["muted"], "normal"),
-                ("Selected", dark["accent_dim"], dark["text"], "bold"),
-                ("Disabled", "#101218", dark["border"], "normal")):
-            style.configure(f"{prefix}.TFrame", background=background)
-            style.configure(
-                f"{prefix}Icon.TLabel", background=background,
-                foreground=foreground, font=(ui, 15),
-            )
-            style.configure(
-                f"{prefix}Text.TLabel", background=background,
-                foreground=foreground, font=(ui, 11, weight),
-            )
-        style.configure("Footer.TFrame", background="#101218")
-        style.configure(
-            "Footer.TLabel", background="#101218", foreground=dark["muted"],
-            font=(ui, 9),
-        )
-        style.configure(
-            "FooterLink.TLabel", background="#101218",
-            foreground=dark["accent_hi"], font=(ui, 9, "underline"),
-        )
+        if getattr(sys, "frozen", False):
+            self.root.after(UPDATE_DELAY_MS // 2, self._after_update)
+            self._measure_cache(trim=True)
 
     def _build_shell(self):
-        dark = translate_gui.DARK
+        px = self.theme.px
         self.root.rowconfigure(0, weight=1)
-        self.root.columnconfigure(0, weight=1)
+        self.root.columnconfigure(2, weight=1)
 
-        body = ttk.Frame(self.root)
-        body.grid(row=0, column=0, sticky="nsew")
-        body.rowconfigure(0, weight=1)
-        body.columnconfigure(1, weight=1)
-
-        sidebar = ttk.Frame(
-            body, width=int(190 * self.scale), style="Sidebar.TFrame",
-            padding=(10, 22),
-        )
+        sidebar = ttk.Frame(self.root, width=px(212), style="Side.TFrame",
+                            padding=(px(12), px(18), px(12), px(16)))
         sidebar.grid(row=0, column=0, sticky="ns")
         sidebar.grid_propagate(False)
         sidebar.columnconfigure(0, weight=1)
-        ttk.Label(
-            sidebar, text="VP2 TOOLS", style="Brand.TLabel",
-            justify="left",
-        ).grid(row=0, column=0, sticky="ew", padx=10, pady=(0, 24))
+        ttk.Frame(self.root, width=px(1), style="Line.TFrame").grid(
+            row=0, column=1, sticky="ns")
 
-        for row, (key, icon, label) in enumerate(NAVIGATION, 1):
-            button = NavigationItem(
-                sidebar, icon, label,
-                command=lambda selected=key: self.show(selected),
-            )
-            button.grid(row=row, column=0, sticky="ew", pady=2)
-            self.nav_buttons[key] = button
+        row = 0
+        for heading, items in NAVIGATION:
+            row = self._heading(sidebar, row, heading)
+            for key, label in items:
+                item = NavigationItem(
+                    sidebar, self.theme, key, label,
+                    command=lambda chosen=key: self.show(chosen))
+                item.grid(row=row, column=0, sticky="ew", pady=px(1))
+                self.nav_buttons[key] = item
+                row += 1
+        row = self._heading(sidebar, row, "HELP")
+        self.links = {}
+        for icon, label, url in LINKS:
+            link = NavigationItem(
+                sidebar, self.theme, icon, label,
+                command=lambda target=url: webbrowser.open(target))
+            link.grid(row=row, column=0, sticky="ew", pady=px(1))
+            self.links[label] = link
+            row += 1
 
-        self.content = ttk.Frame(body, style="Card.TFrame")
-        self.content.grid(row=0, column=1, sticky="nsew")
+        sidebar.rowconfigure(row, weight=1)
+        self.update_link = ttk.Button(
+            sidebar, style="SideLink.TButton", cursor="hand2",
+            image=self.theme.icon("update", "accent", 15), compound="left")
+        self.update_link.grid(row=row + 1, column=0, sticky="w",
+                              padx=px(10), pady=(0, px(6)))
+        self.update_link.grid_remove()
+        self.version_label = ttk.Label(
+            sidebar, text=f"Version {app_meta.VERSION}",
+            style="SideFaint.TLabel")
+        self.version_label.grid(row=row + 2, column=0, sticky="w",
+                                padx=px(10))
+
+        self.content = ttk.Frame(self.root, style="Page.TFrame")
+        self.content.grid(row=0, column=2, sticky="nsew")
         self.content.rowconfigure(0, weight=1)
         self.content.columnconfigure(0, weight=1)
 
-        footer = ttk.Frame(
-            self.root, style="Footer.TFrame", padding=(18, 8))
-        footer.grid(row=1, column=0, sticky="ew")
-        footer.columnconfigure(1, weight=0)
-        footer.columnconfigure(2, weight=1)
-        ttk.Label(
-            footer,
-            text=f"{app_meta.PROJECT_NAME}  ·  v{app_meta.VERSION}",
-            style="Footer.TLabel",
-        ).grid(row=0, column=0, sticky="w")
-        self.update_link = ttk.Label(
-            footer, text="", style="FooterLink.TLabel", cursor="hand2")
-        self.update_link.grid(row=0, column=1, sticky="w", padx=(16, 0))
-        self.update_link.grid_remove()
-        link = ttk.Label(
-            footer, text="GitHub", style="FooterLink.TLabel", cursor="hand2")
-        link.grid(row=0, column=3, sticky="e")
-        link.bind("<Button-1>", self._open_project)
-        self.footer_link = link
-        self.root.configure(background=dark["bg"])
+    def _heading(self, sidebar, row, text):
+        px = self.theme.px
+        if row:
+            ttk.Frame(sidebar, height=px(1), style="Line.TFrame").grid(
+                row=row, column=0, sticky="ew", padx=px(10),
+                pady=(px(12), px(14)))
+            row += 1
+        ttk.Label(sidebar, text=text, style="SideSection.TLabel").grid(
+            row=row, column=0, sticky="w", padx=px(10), pady=(0, px(6)))
+        return row + 1
 
-    def _open_project(self, _event=None):
-        webbrowser.open(app_meta.PROJECT_URL)
+    def _measure_cache(self, trim=False, clear=False):
+        """Size the kept build cache off the window thread, then show it."""
+        from tools import build_seed
 
-    def _open_release(self, url):
-        webbrowser.open(url)
+        answer = queue.Queue()
 
-    def _check_for_updates(self):
-        """Ask GitHub once for a newer release; surface a link if found."""
+        def work():
+            try:
+                if clear:
+                    build_seed.clear()
+                elif trim:
+                    build_seed.trim()
+                answer.put(build_seed.usage())
+            except OSError:
+                answer.put(0)
+
+        def poll():
+            try:
+                size = answer.get_nowait()
+            except queue.Empty:
+                self.root.after(100, poll)
+                return
+            if self.home is not None:
+                self.home.set_cache_status(size)
+
+        threading.Thread(target=work, daemon=True).start()
+        poll()
+
+    def clear_build_cache(self):
+        if self.busy_tools:
+            return
+        if not messagebox.askyesno(
+                "Clear build cache",
+                "Remove the results kept from earlier builds and any "
+                "downloaded build cache?\n\nThe next build computes "
+                "everything again, unless it downloads the cache first.",
+                parent=self.root):
+            return
+        self._measure_cache(clear=True)
+
+    def _after_update(self):
+        """Report an update that just ran and tidy what it left behind."""
+        from tools import updater
+
+        result = updater.take_result()
+        threading.Thread(target=updater.clean_leftovers, daemon=True).start()
+        if not result:
+            return
+        if result.get("ok"):
+            self.version_label.configure(
+                text=f"Version {app_meta.VERSION} · updated")
+            self.home.set_update_status(
+                f"Updated to version {app_meta.VERSION}.", "ok")
+        else:
+            messagebox.showwarning(
+                "Update not installed",
+                "Version %s could not be installed: %s\n\nVersion %s was "
+                "kept." % (result.get("version", "?"),
+                           result.get("error", "unknown error"),
+                           app_meta.VERSION),
+                parent=self.root)
+
+    def check_for_updates(self):
+        """The Home page button: always answers, even when nothing is new."""
+        self._check_for_updates(manual=True)
+
+    def _check_for_updates(self, manual=False):
+        """Ask GitHub once for a newer release, off the window thread."""
         from tools import update_check
 
-        if not update_check.is_release_build():
+        if self._update_queue is not None:
+            return
+        if not manual and not update_check.is_release_build():
             return
         self._update_queue = queue.Queue()
         self._update_polls = 0
+        self._update_manual = manual
+        if manual:
+            self.home.set_update_status("Checking…", checking=True)
         thread = threading.Thread(
             target=update_check.worker, args=(self._update_queue,), daemon=True)
         thread.start()
-        self.root.after(2000, self._poll_update)
+        self.root.after(UPDATE_POLL_MS, self._poll_update)
 
     def _poll_update(self):
+        from tools import update_check
+
         try:
-            release = self._update_queue.get_nowait()
+            result = self._update_queue.get_nowait()
         except queue.Empty:
             self._update_polls += 1
-            if self._update_polls < 60:
-                self.root.after(2000, self._poll_update)
+            if self._update_polls < 30_000 // UPDATE_POLL_MS:
+                self.root.after(UPDATE_POLL_MS, self._poll_update)
+            else:
+                self._update_queue = None
+                if self._update_manual:
+                    self.home.set_update_status(
+                        "GitHub did not answer. Try again later.", "warn")
             return
-        if release is None:
+        self._update_queue = None
+        manual = self._update_manual
+        if result.state == update_check.FAILED:
+            if manual:
+                self.home.set_update_status(
+                    "Could not reach GitHub. Try again later.", "warn")
             return
-        self.update_link.configure(text="Update v%s" % release.version)
-        self.update_link.bind(
-            "<Button-1>", lambda _e, url=release.html_url: self._open_release(url))
+        if result.state == update_check.CURRENT:
+            if manual:
+                self.home.set_update_status(
+                    f"You have the latest version ({app_meta.VERSION}).",
+                    "ok")
+            return
+        release = result.release
+        self.home.set_update_status(
+            f"Version {release.version} is available.", "accent")
+        self.update_link.configure(
+            text="  Get version %s" % release.version,
+            command=lambda: self.offer_update(release))
         self.update_link.grid()
+        if manual or not self.update_offered:
+            self.offer_update(release)
+
+    def offer_update(self, release):
+        """Open the update window now, or as soon as no job is running."""
+        from tools import updater
+        from tools.ui.update_dialog import UpdateDialog
+
+        self.update_offered = True
+        if self.update_dialog is not None:
+            self.update_dialog.window.lift()
+            return
+        if self.busy_tools:
+            self.pending_release = release
+            return
+        self.pending_release = None
+        self.update_dialog = UpdateDialog(
+            self.root, self.theme, release, updater.unavailable_reason(release),
+            on_ready=self._install_update, on_close=self._update_closed)
+
+    def _update_closed(self):
+        self.update_dialog = None
+
+    def _install_update(self, staged):
+        """Close every tool and let the staged copy take over."""
+        from tools import updater
+
+        for app in self.apps.values():
+            if not app.request_close():
+                self.update_dialog.close()
+                return
+        try:
+            updater.hand_over(staged)
+        except OSError as exc:
+            self.update_dialog.close()
+            messagebox.showerror(
+                "Update not installed", f"The new version did not start: {exc}",
+                parent=self.root)
+            return
+        self.root.destroy()
 
     def show(self, key):
         if self.busy_tools and key != self.current:
@@ -264,19 +356,26 @@ class App:
             self.pages[self.current].grid_remove()
             self.nav_buttons[self.current].set_selected(False)
         if key not in self.pages:
-            factory = tool_gui(key).App
-            page = ttk.Frame(self.content, style="Card.TFrame")
+            page = ttk.Frame(self.content, style="Page.TFrame")
             page.grid(row=0, column=0, sticky="nsew")
-            page.rowconfigure(0, weight=1)
-            page.columnconfigure(0, weight=1)
             self.pages[key] = page
-            self.apps[key] = factory(
-                self.root, parent=page,
-                on_busy_change=lambda busy, tool=key:
-                    self._tool_busy_changed(tool, busy),
-            )
+            if key == HOME:
+                self.home = HomePage(page, self.theme, self.show,
+                                     translate_gui.workspace_summary,
+                                     check_updates=self.check_for_updates,
+                                     clear_cache=self.clear_build_cache)
+                self._measure_cache()
+            else:
+                self.apps[key] = tool_gui(key).App(
+                    self.root, parent=page,
+                    on_busy_change=lambda busy, tool=key:
+                        self._tool_busy_changed(tool, busy),
+                )
         else:
             self.pages[key].grid()
+            if key == HOME:
+                self.home.refresh()
+                self._measure_cache()
         self.nav_buttons[key].set_selected(True)
         self.current = key
         return True
@@ -289,6 +388,9 @@ class App:
         locked = bool(self.busy_tools)
         for item in self.nav_buttons.values():
             item.set_disabled(locked)
+        if not locked and self.pending_release is not None:
+            self.root.after(500, lambda: self.pending_release is not None
+                            and self.offer_update(self.pending_release))
 
     def _on_close(self):
         for app in self.apps.values():
@@ -367,11 +469,11 @@ def run_gui():
     if TK_IMPORT_ERROR is not None:
         print(f"this build has no Tk: {TK_IMPORT_ERROR}", file=sys.stderr)
         return 3
-    translate_gui.enable_dpi_awareness()
+    look.enable_dpi_awareness()
     root = Tk()
     root.withdraw()
     App(root)
-    translate_gui.use_dark_titlebar(root)
+    look.use_dark_titlebar(root)
     root.deiconify()
     root.mainloop()
     return 0
@@ -383,6 +485,10 @@ def _parser():
         "--self-check", action="store_true",
         help="verify the packaged application and exit",
     )
+    parser.add_argument(
+        "--version", action="store_true",
+        help="print the application version and exit",
+    )
     return parser
 
 
@@ -392,7 +498,15 @@ def main(argv=None):
         attach_console_for_output()
         translate_cli = importlib.import_module("vp2_translate")
         return translate_cli.run_internal_build(argv[1:])
+    if argv[:1] == ["_apply-update"] and len(argv) == 2:
+        from tools import updater
+
+        return updater.apply(argv[1])
     args = _parser().parse_args(argv)
+    if args.version:
+        attach_console_for_output()
+        print(app_meta.VERSION)
+        return 0
     if args.self_check:
         attach_console_for_output()
         return self_check()

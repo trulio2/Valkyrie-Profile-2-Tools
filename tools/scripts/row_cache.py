@@ -11,11 +11,11 @@ import json
 import os
 import struct
 
-from .paths import CACHE_ROOT, DATA_DIR, PROJECT_ROOT
+from .paths import CACHE_ROOT, DATA_DIR, PROJECT_ROOT, SCRATCH_ROOT
 
 FORMAT = 1
 MAGIC = b"VP2ROW\0"
-DEFAULT_STORE = os.path.join(os.fspath(CACHE_ROOT), "rows")
+DEFAULT_STORE = os.path.join(os.fspath(SCRATCH_ROOT), "rows")
 DEFAULT_LIMIT = 2 << 30
 
 

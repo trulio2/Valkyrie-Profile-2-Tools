@@ -164,15 +164,13 @@ class WindowTests(unittest.TestCase):
 
     def test_it_wears_the_translation_builder_s_clothes(self):
         """The pair should look like one pair, so the assets are shared."""
-        for name in (gui.ICON_ICO, gui.ICON_PNG, gui.BACKDROP_PNG):
+        from tools import translate_gui
+
+        for name in (gui.ICON_ICO, gui.ICON_PNG):
             with self.subTest(asset=name):
                 self.assertIsNotNone(gui.asset_path(name), name)
-        translator = ROOT / "tools" / "translate_gui.py"
-        if translator.is_file():
-            source = translator.read_text(encoding="utf-8")
-            for key, value in gui.DARK.items():
-                with self.subTest(colour=key):
-                    self.assertIn(f'"{key}": "{value}"', source)
+        self.assertIs(translate_gui.DARK, gui.DARK)
+        self.assertIs(translate_gui.ToolPage, gui.ToolPage)
 
     def test_every_cheat_has_a_box_and_only_anti_cheat_starts_on(self):
         self.assertEqual(sorted(catalog.BY_NAME),
@@ -207,22 +205,26 @@ class WindowTests(unittest.TestCase):
         self.assertEqual("Disable all cheats", button.cget("text"))
 
     def test_only_the_cheat_list_owns_scrolling(self):
-        self.assertEqual("", self.app.canvas.cget("yscrollcommand"))
-        self.assertTrue(self.app.cheat_canvas.cget("yscrollcommand"))
+        self.assertFalse(hasattr(self.app, "scroll"))
+        self.assertTrue(
+            self.app.cheat_list.canvas.cget("yscrollcommand"))
         for box in self.app.cheat_boxes.values():
-            self.assertIs(box.master, self.app.cheat_content)
+            self.assertIs(box.master, self.app.cheat_list.content)
+        self.assertFalse(self.app.cheat_list.owns(self.app.patch_btn))
 
-        with (mock.patch.object(self.app.canvas, "winfo_width", return_value=900),
-              mock.patch.object(self.app.canvas, "winfo_height", return_value=684)):
-            self.app._reflow()
-        cheat_height = float(
-            self.app.canvas.itemcget(self.app.items["cheats"], "height")
-        )
-        self.assertGreaterEqual(cheat_height, 180)
-        self.assertLessEqual(cheat_height, 300)
-        patch_y = self.app.canvas.coords(self.app.items["patch"])[1]
-        cheat_y = self.app.canvas.coords(self.app.items["cheats"])[1]
-        self.assertGreater(patch_y, cheat_y + cheat_height)
+    def test_the_list_takes_the_space_and_leaves_the_button_visible(self):
+        self.root.deiconify()
+        for height in (560, 900):
+            with self.subTest(height=height):
+                self.root.geometry("%dx%d" % (
+                    self.app._px(900), self.app._px(height)))
+                self.root.update()
+                button = self.app.patch_btn
+                self.assertLessEqual(
+                    button.winfo_rooty() + button.winfo_height(),
+                    self.root.winfo_rooty() + self.root.winfo_height())
+                self.assertGreater(self.app.cheat_list.winfo_height(),
+                                   self.app._px(80))
 
     def test_mouse_wheel_moves_cheats_but_not_fixed_controls(self):
         cheat_event = SimpleNamespace(
@@ -232,10 +234,13 @@ class WindowTests(unittest.TestCase):
         fixed_event = SimpleNamespace(
             widget=self.app.patch_btn, num=None, delta=-120,
         )
-        with mock.patch.object(self.app.cheat_canvas, "yview_scroll") as scroll:
-            self.app._scroll_cheats(cheat_event)
-            scroll.assert_called_once_with(3, "units")
-            self.app._scroll_cheats(fixed_event)
+        rows = self.app.cheat_list
+        with mock.patch.object(rows.canvas, "yview_scroll") as scroll, \
+                mock.patch.object(rows.canvas, "yview",
+                                  return_value=(0.0, 0.4)):
+            rows.wheel(cheat_event)
+            scroll.assert_called_once_with(6, "units")
+            rows.wheel(fixed_event)
             scroll.assert_called_once()
 
     def test_unticking_the_anti_cheat_box_does_not_take(self):
@@ -269,18 +274,18 @@ class WindowTests(unittest.TestCase):
             self.app.source_var.set(str(source))
             self.app.output_var.set(folder)
             self.app.corrupt_save_var.set(False)
-            with mock.patch.object(self.app, "_set_busy"), \
+            with mock.patch.object(self.app, "set_busy"), \
                     mock.patch.object(self.app.runner, "start") as start:
                 self.app._start_patch()
         self.assertFalse(start.call_args.kwargs["corrupt_save"])
 
     def test_a_running_patch_takes_every_control_away(self):
         self.assertTrue(self.app.locked)
-        self.app._set_busy(True)
+        self.app.set_busy(True)
         for widget, _idle in self.app.locked:
             with self.subTest(widget=str(widget)):
                 self.assertEqual("disabled", str(widget.cget("state")))
-        self.app._set_busy(False)
+        self.app.set_busy(False)
         self.assertEqual("normal", str(self.app.patch_btn.cget("state")))
 
     def test_the_copy_percentage_drives_the_bar(self):

@@ -29,7 +29,9 @@ PAYLOAD_EXCLUDED: frozenset[str] = frozenset()
 RELEASE_ARTWORK = (
     "images/vp2_release.ico",
     "images/vp2_release.png",
-    "images/vp2_release_bg.png",
+    "images/vp2_release_hero.png",
+    "images/vp2_release_hero@1.5x.png",
+    "images/vp2_release_hero@2x.png",
 )
 
 

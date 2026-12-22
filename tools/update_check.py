@@ -5,10 +5,12 @@
 from __future__ import annotations
 
 import json
+import os
 import queue
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from typing import Optional
@@ -18,7 +20,14 @@ from . import app_meta
 
 TIMEOUT_SECONDS = 5
 USER_AGENT = "%s/%s" % (app_meta.PROJECT_NAME, app_meta.VERSION)
+RESPONSE_LIMIT = 2 * 1024 * 1024
+API_OVERRIDE = "VP2_UPDATE_API"
+CHECKSUMS = "SHA256SUMS"
 _VERSION_RE = re.compile(r"^\d+(?:\.\d+)*$")
+
+AVAILABLE = "available"
+CURRENT = "current"
+FAILED = "failed"
 
 
 @dataclass(frozen=True)
@@ -27,6 +36,16 @@ class ReleaseInfo:
     version: str
     html_url: str
     parts: tuple
+    asset_name: str = ""
+    asset_url: str = ""
+    asset_size: int = 0
+    sums_url: str = ""
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    state: str
+    release: Optional[ReleaseInfo] = None
 
 
 def _owner_repo(project_url: str) -> str:
@@ -49,50 +68,134 @@ def current_version_tuple() -> tuple:
     return parsed or (0,)
 
 
+def release_url(tag: Optional[str] = None) -> str:
+    """The API answer for *tag*, or for the latest release."""
+    override = os.environ.get(API_OVERRIDE)
+    if override:
+        if tag is None:
+            return override
+        return "%s/tags/%s" % (override.rsplit("/", 1)[0], tag)
+    base = "https://api.github.com/repos/%s/releases" % _owner_repo(
+        app_meta.PROJECT_URL)
+    return "%s/%s" % (base, "latest" if tag is None else "tags/" + tag)
+
+
 def latest_release_url() -> str:
-    return "https://api.github.com/repos/%s/releases/latest" % _owner_repo(
-        app_meta.PROJECT_URL
+    return release_url()
+
+
+def release_tag(version: str = app_meta.VERSION) -> str:
+    return "v" + version
+
+
+def platform_package(version: str, platform: str = sys.platform):
+    """The release asset this platform installs, or ``None``."""
+    if platform == "win32":
+        return "ValkyrieProfile2-Tools-%s-windows-x64.zip" % version
+    if platform.startswith("linux"):
+        return "ValkyrieProfile2-Tools-%s-linux-x64.tar.gz" % version
+    return None
+
+
+def trusted_download(url: str) -> bool:
+    """Only this project's own release downloads are fetched."""
+    override = os.environ.get(API_OVERRIDE)
+    if override:
+        base = urllib.parse.urlsplit(override)
+        return urllib.parse.urlsplit(url)[:2] == base[:2]
+    prefix = "%s/releases/download/" % app_meta.PROJECT_URL.rstrip("/")
+    return url.startswith(prefix)
+
+
+def _asset(data: dict, name: str) -> Optional[dict]:
+    assets = data.get("assets")
+    if not isinstance(assets, list):
+        return None
+    for asset in assets:
+        if isinstance(asset, dict) and asset.get("name") == name:
+            url = asset.get("browser_download_url")
+            if isinstance(url, str) and trusted_download(url):
+                return asset
+    return None
+
+
+def release_from(data: dict, platform: str = sys.platform):
+    """Read one release answer; ``None`` when it is not a usable release."""
+    if not isinstance(data, dict) or data.get("draft") or data.get(
+            "prerelease"):
+        return None
+    tag = (data.get("tag_name") or "").strip()
+    html_url = (data.get("html_url") or "").strip()
+    parts = parse_version(tag)
+    if not parts or not html_url:
+        return None
+    version = tag.lstrip("vV")
+    package = platform_package(version, platform)
+    asset = _asset(data, package) if package else None
+    sums = _asset(data, CHECKSUMS)
+    size = asset.get("size") if asset else 0
+    return ReleaseInfo(
+        tag=tag, version=version, html_url=html_url, parts=parts,
+        asset_name=package if asset else "",
+        asset_url=asset["browser_download_url"] if asset else "",
+        asset_size=size if isinstance(size, int) and size > 0 else 0,
+        sums_url=sums["browser_download_url"] if sums else "",
     )
 
 
-def fetch_latest_release() -> Optional[ReleaseInfo]:
-    """Return the latest release if it is newer than the running build."""
+def read_answer(url: str, timeout: float = TIMEOUT_SECONDS):
+    """The decoded API answer at *url*, or ``None``."""
     request = urllib.request.Request(
-        latest_release_url(),
+        url,
         headers={
             "Accept": "application/vnd.github+json",
             "User-Agent": USER_AGENT,
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             if response.status != 200:
                 return None
-            data = json.load(response)
+            body = response.read(RESPONSE_LIMIT + 1)
+        if len(body) > RESPONSE_LIMIT:
+            return None
+        return json.loads(body)
     except (urllib.error.URLError, urllib.error.HTTPError,
             TimeoutError, OSError, json.JSONDecodeError, ValueError):
         return None
 
-    tag = (data.get("tag_name") or "").strip()
-    html_url = (data.get("html_url") or "").strip()
-    parts = parse_version(tag)
-    if not parts or not html_url:
-        return None
 
-    release = ReleaseInfo(
-        tag=tag, version=tag.lstrip("vV"), html_url=html_url, parts=parts,
-    )
+def asset(data: dict, name: str) -> Optional[dict]:
+    """The trusted release asset called *name*, or ``None``."""
+    return _asset(data, name)
+
+
+def check_latest() -> CheckResult:
+    """Ask once; the answer says whether a newer release exists."""
+    data = read_answer(latest_release_url())
+    if data is None:
+        return CheckResult(FAILED)
+
+    release = release_from(data)
+    if release is None:
+        return CheckResult(FAILED)
     if not is_newer(release, current_version_tuple()):
-        return None
-    return release
+        return CheckResult(CURRENT, release)
+    return CheckResult(AVAILABLE, release)
 
 
-def worker(sink: "queue.Queue[Optional[ReleaseInfo]]") -> None:
-    """Background entry point: fetch once and post the result to *sink*."""
+def fetch_latest_release() -> Optional[ReleaseInfo]:
+    """Return the latest release if it is newer than the running build."""
+    result = check_latest()
+    return result.release if result.state == AVAILABLE else None
+
+
+def worker(sink: "queue.Queue[CheckResult]") -> None:
+    """Background entry point: check once and post the result to *sink*."""
     try:
-        sink.put(fetch_latest_release())
+        sink.put(check_latest())
     except BaseException:                       # pragma: no cover - safety net
-        sink.put(None)
+        sink.put(CheckResult(FAILED))
 
 
 def is_release_build() -> bool:
