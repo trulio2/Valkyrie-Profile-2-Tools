@@ -3,6 +3,7 @@
 import argparse
 import codecs
 import csv
+import functools
 import io
 import os
 import re
@@ -702,12 +703,90 @@ def _append_glyph_slot(blob, meta, resource):
     return count
 
 
-def _compose_into_cut(blob, meta, cut, character, resource):
+BORROW_LIMIT = 0.2
+BORROW_SHARED = 10
+PLAIN_MARKS = frozenset("-")
+
+
+def _thicken(grid):
+    return [[max(row[x], row[x - 1] if x else 0) for x in range(len(row))]
+            for row in grid]
+
+
+def _face_misfit(pairs):
+    """Share of ink by which two faces differ over the letters both hold."""
+    ink = sum(sum(map(sum, wanted)) for wanted, _given in pairs)
+    apart = 0
+    for wanted, given in pairs:
+        height, width = len(wanted), len(wanted[0])
+        padded = [[0] * (width + 2)] + [[0, *row, 0] for row in given] + [
+            [0] * (width + 2)]
+        apart += min(
+            sum(abs(a - b) for y in range(height) for a, b in zip(
+                wanted[y], padded[y + dy][dx:dx + width]))
+            for dy in range(3) for dx in range(3))
+    return apart / ink if ink else 1.0
+
+
+class _Faces:
+    def __init__(self, blob, meta, cuts):
+        self.blob, self.meta = bytes(blob), dict(meta)
+        self.cuts = {cut_id: dict(table) for cut_id, table in cuts.items()}
+        self.fits = {}
+
+    def glyph(self, slot):
+        origin = self.meta["font_start"] + slot * GLYPH_BYTES
+        metric = self.meta["text_end"] + slot * 2
+        return (self.blob[origin:origin + GLYPH_BYTES],
+                self.blob[metric:metric + 2])
+
+    def _fit(self, cut_id, donor_id):
+        """``(misfit, thicken)`` for the closer of the two ways to borrow."""
+        from . import vp2_glyph_compose as glyph_compose
+
+        key = cut_id, donor_id
+        if key not in self.fits:
+            own, donor = self.cuts[cut_id], self.cuts[donor_id]
+            shared = [character for character in sorted(set(own) & set(donor))
+                      if character.isalnum()]
+            pairs = [tuple(glyph_compose.unpack(self.glyph(table[character])[0])
+                           for table in (own, donor)) for character in shared]
+            self.fits[key] = (1.0, False) if len(pairs) < BORROW_SHARED else min(
+                (_face_misfit(pairs), False),
+                (_face_misfit([(own, _thicken(given))
+                               for own, given in pairs]), True))
+        return self.fits[key]
+
+    def borrow(self, cut_id, character):
+        """``(block, metric, source)`` from the closest face, or ``None``."""
+        from . import vp2_glyph_compose as glyph_compose
+
+        offers = sorted(
+            (*self._fit(cut_id, donor_id), donor_id)
+            for donor_id, table in self.cuts.items()
+            if donor_id != cut_id and character in table)
+        if not offers or (offers[0][0] > BORROW_LIMIT
+                          and character not in PLAIN_MARKS):
+            return None
+        _misfit, thicken, donor_id = offers[0]
+        block, metric = self.glyph(self.cuts[donor_id][character])
+        if thicken:
+            block = glyph_compose.pack(_thicken(glyph_compose.unpack(block)))
+            metric = bytes((min(metric[0] + 1, 0xFF), metric[1]))
+        return block, metric, "%r from another face%s" % (
+            character, ", thickened" if thicken else "")
+
+
+def _compose_into_cut(blob, meta, cut, character, resource, borrow=None):
     from . import vp2_cutscene_subtitles as subtitles
     from . import vp2_glyph_compose as glyph_compose
 
+    borrow = borrow or (lambda _character: None)
     recipe = glyph_compose.COMPOSITES.get(character)
     if recipe is None or recipe[1] not in subtitles.ACCENT_MARKS:
+        borrowed = borrow(character)
+        if borrowed is not None:
+            return borrowed
         raise ValueError(
             "resource #%d cannot draw %r: the face that would draw it does "
             "not hold it, and it is not a mark over a letter" %
@@ -715,17 +794,22 @@ def _compose_into_cut(blob, meta, cut, character, resource):
     base, donor, _position = recipe
     base_slot = cut.get(base)
     if base_slot is None:
-        raise ValueError(
-            "resource #%d cannot draw %r: the face that would draw it has no "
-            "%r to put the %s over" % (resource, character, base, donor))
-    origin = meta["font_start"] + base_slot * GLYPH_BYTES
+        borrowed = borrow(base)
+        if borrowed is None:
+            raise ValueError(
+                "resource #%d cannot draw %r: the face that would draw it has "
+                "no %r to put the %s over" % (resource, character, base, donor))
+        letter, metric, _source = borrowed
+    else:
+        origin = meta["font_start"] + base_slot * GLYPH_BYTES
+        letter = bytes(blob[origin:origin + GLYPH_BYTES])
+        metric = bytes(blob[meta["text_end"] + base_slot * 2:
+                            meta["text_end"] + base_slot * 2 + 2])
     stamp = subtitles.ACCENT_MARKS[donor]
     block = bytes(glyph_compose.compose_character(
-        bytes(blob[origin:origin + GLYPH_BYTES]), character,
+        letter, character,
         glyph_compose.unpack(stamp["pixels"]), stamp["rows"],
         donor_bottom=stamp.get("donor_bottom")))
-    metric = bytes(blob[meta["text_end"] + base_slot * 2:
-                        meta["text_end"] + base_slot * 2 + 2])
     return block, metric, "%r mark over the face's own %r" % (donor, base)
 
 
@@ -830,10 +914,12 @@ def grow_codepage_font(blob, meta, alphabet, replacements, resource):
             free.setdefault(cut_of[slot], []).append(slot)
 
     recut = []
+    pristine = _Faces(blob, meta, cuts)
     for cut_id in sorted(wanted):
         for character in sorted(wanted[cut_id]):
             block, metric, source = _compose_into_cut(
-                blob, meta, cuts[cut_id], character, resource)
+                blob, meta, cuts[cut_id], character, resource,
+                borrow=functools.partial(pristine.borrow, cut_id))
             spare = free.get(cut_id)
             if spare:
                 slot = spare.pop(0)

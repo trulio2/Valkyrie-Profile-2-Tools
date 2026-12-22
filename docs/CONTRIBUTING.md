@@ -29,6 +29,10 @@ A language pack's `translated` column is the only script you may add.
 A pack row is a record identity and your text. Keep the identity columns as
 generated; `check-pack` verifies them.
 
+Some lines are shown in several parts, separated by `<PART>` in the
+reference. Keep the same number of parts in your text, and don't add
+`<PART>` anywhere else; for a pause, use `...`.
+
 Adding a language: copy `translations/_template` to a folder named for your
 locale and set `locale` and `name` in its `pack.toml`. The template has every
 table and row a pack needs, with nothing written in it. Two files are yours to

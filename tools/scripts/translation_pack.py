@@ -15,6 +15,8 @@ import tomllib
 import uuid
 from pathlib import Path
 
+from .paths import DATA_DIR
+
 
 PACK_FIELDS = ("resource", "message_id", "translated", "notes")
 REFERENCE_FIELDS = frozenset({"original_en", "original_jp", "speaker"})
@@ -33,6 +35,8 @@ SCENE_PATH_RE = re.compile(r"^dialogue/scene-([0-9]+)\.csv$")
 CONTAINER_PATH_RE = re.compile(r"^dialogue/container-([0-9]+)\.csv$")
 MENU_PATH_RE = re.compile(r"^menu/menu-([1-5])\.csv$")
 PACK_FORMAT = 2
+MULTI_PART_LINES = DATA_DIR / "multi-part-lines.csv"
+PART_MARK = "<PART>"
 PACK_PROFILE = "build-profile.csv"
 PACK_SLOTS = "shared-font-slots.csv"
 PACK_MISC = "misc.csv"
@@ -278,6 +282,39 @@ def load_pack(
                 "notes": row.get("notes") or "",
             }
     return rows
+
+
+def load_part_counts(path=None) -> dict[tuple[str, str], int]:
+    """``{(resource, message id): parts}`` for scene lines with several."""
+    _fields, rows = _read_csv(Path(path or MULTI_PART_LINES))
+    return {(row["resource"], row["message_id"]): int(row["parts"])
+            for row in rows}
+
+
+def check_parts(translations, resources=None, counts=None) -> None:
+    """Every scene line must keep the number of parts the game's line has."""
+    counts = load_part_counts() if counts is None else counts
+    wrong = []
+    for key, row in translations.items():
+        kind, resource, message_id = key[:3]
+        if kind != "scene" or (resources is not None
+                               and resource not in resources):
+            continue
+        parts = row["translated"].count(PART_MARK) + 1
+        expected = counts.get((resource, message_id), 1)
+        if parts != expected:
+            wrong.append((int(resource), message_id, parts, expected))
+    if not wrong:
+        return
+    wrong.sort()
+    lines = [f"  scene-{resource:04d}.csv, message {message_id}: "
+             f"{parts} part(s), needs {expected}"
+             for resource, message_id, parts, expected in wrong[:20]]
+    if len(wrong) > len(lines):
+        lines.append(f"  and {len(wrong) - len(lines)} more")
+    raise PackError(
+        f"{len(wrong)} line(s) are split into the wrong number of parts by "
+        f"{PART_MARK}:\n" + "\n".join(lines))
 
 
 def _reference_files(reference: Path) -> list[Path]:

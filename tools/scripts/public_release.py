@@ -84,7 +84,8 @@ def self_check(stream=None) -> int:
                      "authored-marks.csv", "authored-glyphs.csv",
                      "einherjar-rosters.csv", "story-events.csv",
                      "duplicate-lines.csv", "unused-lines.csv",
-                     "unused-menu-lines.csv", "reference-images.csv",
+                     "unused-menu-lines.csv", "multi-part-lines.csv",
+                     "reference-images.csv",
                      "scene-speaker-overrides.csv", "roll-sections.csv"):
         if required not in tables:
             problems.append(f"missing structural table: {required}")

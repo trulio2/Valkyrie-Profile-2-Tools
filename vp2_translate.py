@@ -14,7 +14,7 @@ from tools.scripts.paths import BUILD_DIR, WORKSPACE_DIR
 from tools.scripts.public_build import (
     build_iso, check_pack_profile, resolve_pack,
 )
-from tools.scripts.translation_pack import PackError, load_pack
+from tools.scripts.translation_pack import PackError, check_parts, load_pack
 from tools.scripts.workspace_extract import generate_workspace
 
 
@@ -200,6 +200,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             pack = resolve_pack(args.language)
             rows = load_pack(pack)
+            check_parts(rows)
             profile = check_pack_profile(pack)
             print(
                 f"pack ok: {len(rows)} translated record(s), "

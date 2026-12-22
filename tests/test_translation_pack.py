@@ -12,6 +12,8 @@ from tools.scripts.translation_pack import (
     PACK_FIELDS,
     PackError,
     _expanded_targets,
+    check_parts,
+    is_language_pack,
     load_misc,
     load_pack,
     source_hash,
@@ -115,6 +117,27 @@ class TranslationPackTests(unittest.TestCase):
 
             with self.assertRaisesRegex(PackError, "forbidden source"):
                 load_pack(pack, ignore_reference_columns=True)
+
+    def test_a_line_split_into_the_wrong_parts_is_named(self):
+        def rows(first, second):
+            return {("scene", "7", "1", ""): {"translated": first},
+                    ("scene", "8", "2", ""): {"translated": second}}
+
+        counts = {("7", "1"): 2}
+        check_parts(rows("a <PART> b", "c"), counts=counts)
+        with self.assertRaisesRegex(
+                PackError, r"scene-0008.csv, message 2: 2 part\(s\), needs 1"):
+            check_parts(rows("a <PART> b", "c <PART> d"), counts=counts)
+        with self.assertRaisesRegex(PackError, "scene-0007.csv, message 1"):
+            check_parts(rows("a b", "c"), counts=counts)
+        check_parts(rows("a b", "c"), resources={"8"}, counts=counts)
+
+    def test_every_pack_keeps_the_parts_of_each_line(self):
+        packs = Path(__file__).resolve().parents[1] / "translations"
+        for pack in sorted(packs.iterdir()):
+            if is_language_pack(pack):
+                with self.subTest(pack=pack.name):
+                    check_parts(load_pack(pack))
 
     def test_dialogue_filename_must_match_resource(self):
         with tempfile.TemporaryDirectory() as temporary:

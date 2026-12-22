@@ -44,6 +44,7 @@ from .translation_pack import (
     _menu_units,
     is_language_pack,
     load_misc,
+    check_parts,
     load_pack,
 )
 
@@ -474,6 +475,8 @@ def compile_build_workspace(
         listed = {kind: [row for row in profile_rows if row["kind"] == kind]
                   for kind in PACK_FILE_ROWS}
         profile_sheets = {Path(row["sheet"]).name for row in text_rows}
+        check_parts(exact, {str(int(row["resource"], 0))
+                            for row in text_rows})
         missing = [row for row in text_rows
                    if not _input_sheet(records, row).is_file()]
         if missing:

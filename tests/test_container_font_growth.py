@@ -252,6 +252,59 @@ class CodepageFontGrowthTests(unittest.TestCase):
         self.assertEqual(by_id[1]["original_en"], "ba")
 
 
+class BorrowedLetterTests(unittest.TestCase):
+    """Two faces of ten shared letters, the second one column bolder."""
+
+    LETTERS = "abcdefghij"
+
+    def _faces(self, bolder=True, extra="K-"):
+        from tools.scripts import vp2_glyph_compose as glyph_compose
+
+        def letter(index):
+            grid = [[0] * 32 for _row in range(28)]
+            for y in range(5, 20):
+                for x in range(3, 6 + index % 4):
+                    grid[y][x] = 14
+            for x in range(3, 10 + index % 7):
+                grid[6 + index][x] = 9
+            return grid
+
+        blocks, metrics, cuts = [], [], {0: {}, 1: {}}
+        for cut_id, characters in ((0, self.LETTERS + extra),
+                                   (1, self.LETTERS)):
+            for index, character in enumerate(characters):
+                grid = letter(index)
+                if cut_id:
+                    grid = (container_text._thicken(grid) if bolder
+                            else [row[::-1] for row in grid])
+                cuts[cut_id][character] = len(blocks)
+                blocks.append(glyph_compose.pack(grid))
+                metrics.append(bytes((12, 10)))
+        meta = {"text_end": 0, "font_start": len(metrics) * 2}
+        return (container_text._Faces(b"".join(metrics + blocks), meta, cuts),
+                blocks, cuts)
+
+    def test_a_missing_letter_is_thickened_to_match(self):
+        from tools.scripts import vp2_glyph_compose as glyph_compose
+
+        faces, blocks, cuts = self._faces()
+        block, metric, source = faces.borrow(1, "K")
+        light = glyph_compose.unpack(blocks[cuts[0]["K"]])
+        self.assertEqual(container_text._thicken(light),
+                         glyph_compose.unpack(block))
+        self.assertEqual((13, 10), tuple(metric))
+        self.assertIn("thickened", source)
+
+    def test_a_letter_from_an_unlike_face_is_not_borrowed(self):
+        faces, _blocks, _cuts = self._faces(bolder=False)
+        self.assertIsNone(faces.borrow(1, "K"))
+        self.assertIsNotNone(faces.borrow(1, "-"))
+
+    def test_a_letter_no_face_holds_is_not_borrowed(self):
+        faces, _blocks, _cuts = self._faces()
+        self.assertIsNone(faces.borrow(1, "Z"))
+
+
 def blank_cell_container():
     """A lettered record, ``ab``, then a cell drawing only a blank glyph."""
     table_start = 0x80
