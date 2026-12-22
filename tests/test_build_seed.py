@@ -455,7 +455,8 @@ class ReleaseAssetTests(Folder):
     def test_every_pack_gets_a_cache_and_a_patch(self):
         code, made = self._run()
         self.assertEqual(0, code)
-        locales = [locale for locale, _ in release_assets.language_packs()]
+        locales = [locale for locale, pack in release_assets.language_packs()
+                   if release_assets.released(pack)]
         self.assertIn("pt-BR", locales)
         for locale in locales:
             self.assertIn(build_seed.asset_name(locale), made)
@@ -492,6 +493,34 @@ class ReleaseAssetTests(Folder):
                           "web-patch-pt-BR.zip"], made)
         sums = (self.output / build_seed.SUMS).read_text(encoding="utf-8")
         self.assertIn("web-patch-glyphs.zip", sums)
+
+    def test_a_pack_held_back_is_made_only_when_named(self):
+        packs = []
+        for locale, extra in (("aa-AA", ""), ("bb-BB", "release = false\n")):
+            pack = self.folder / locale
+            pack.mkdir()
+            (pack / "pack.toml").write_text(
+                f'format = 2\nlocale = "{locale}"\n{extra}', encoding="utf-8")
+            packs.append((locale, pack))
+        with mock.patch.object(release_assets, "language_packs",
+                               return_value=packs):
+            _code, made = self._run()
+            self.assertEqual([build_seed.asset_name("aa-AA"),
+                              "web-patch-aa-AA.zip", "web-patch-glyphs.zip"],
+                             made)
+            _code, made = self._run(language=["bb-BB"])
+        self.assertEqual([build_seed.asset_name("bb-BB"),
+                          "web-patch-bb-BB.zip"], made)
+
+    def test_a_failed_run_keeps_what_it_finished(self):
+        with mock.patch.object(release_assets, "write_sums",
+                               side_effect=OSError("stopped")), \
+                self.assertRaises(OSError):
+            self._run()
+        code, made = self._run()
+        self.assertEqual((0, []), (code, made))
+        record = release_assets.read_record(self.output)["assets"]
+        self.assertEqual({"abc"}, {item["commit"] for item in record.values()})
 
     def test_uncommitted_changes_are_refused(self):
         with mock.patch.object(release_assets, "_sources",

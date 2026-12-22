@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 from . import build_seed, web_patch
@@ -39,6 +40,12 @@ def language_packs(root: Path = PROJECT_ROOT) -> list[tuple[str, Path]]:
         if is_language_pack(path):
             packs.append((web_patch.pack_identity(path)[0], path))
     return packs
+
+
+def released(pack: Path) -> bool:
+    """False when ``pack.toml`` says ``release = false``."""
+    with open(pack / "pack.toml", "rb") as handle:
+        return tomllib.load(handle).get("release", True) is not False
 
 
 def _git(*arguments) -> str:
@@ -121,12 +128,11 @@ def plan(sources, output: Path, languages=None) -> list[dict]:
     """Every asset, its stamp, and whether the file on disk still matches."""
     runtime = runtime_digest()
     record = read_record(output).get("assets", {})
-    packs = language_packs()
+    packs = [(locale, pack) for locale, pack in language_packs()
+             if (locale in languages if languages else released(pack))]
     digests = {locale: pack_digest(pack) for locale, pack in packs}
     wanted = []
     for locale, pack in packs:
-        if languages and locale not in languages:
-            continue
         for name, kind, used in (
                 (build_seed.asset_name(locale), "seed", sources[:1]),
                 (f"web-patch-{locale}.zip", "web", sources)):
@@ -320,6 +326,10 @@ def run(args, log=print) -> int:
     output.mkdir(parents=True, exist_ok=True)
     made = commit()
     source = sources[0][1]
+    if not args.language:
+        for locale, pack in language_packs():
+            if not released(pack):
+                log(f"{locale}: skipped (release = false in its pack.toml)")
     for asset in assets:
         if asset["state"] == "current" and not args.force:
             log(f"{asset['name']}: current")
@@ -333,8 +343,8 @@ def run(args, log=print) -> int:
         else:
             make_glyphs(sources, output)
         asset["state"], asset["commit"] = "current", made
+        write_record(output, [asset], sources)
     names = [asset["name"] for asset in assets]
-    write_record(output, assets, sources)
     sums = write_sums(output)
     log(f"wrote {sums}")
     if args.upload:

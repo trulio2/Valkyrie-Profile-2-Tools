@@ -1,3 +1,4 @@
 format = 2
 locale = "sv-SE"
 name = "Svenska (Sverige)"
+release = false
