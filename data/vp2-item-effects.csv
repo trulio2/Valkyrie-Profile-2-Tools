@@ -1,0 +1,329 @@
+﻿effect_id,effect_hex,original_en,original_jp,item_count,items
+1,01,"In battle, HP recovery spells and items work on the entire party,
+but the amount of HP restored is greatly reduced.","戦闘中、アイテムや魔法によるHPの回復が
+全体に影響するようになる。ただし回復量は大幅に下がる。",6,Trickster Imprint; Draconic Gallstone; Trade Card; Gobligotchi; Push-up Thingamajig; Sunflower Seed
+2,02,"May break foe's guard.
+Equipping more will not have a cumulative effect.","一定確率で敵のガードを破壊する。
+これは複数装備しても効果は重複しない。",4,Koboldriller; Ray Force; Gungnear; Wigged-out Wig
+3,03,May launch a counterattack when evading.,回避時、一定確率でカウンター攻撃が発動する。,3,Evil Eyebrow Ring; Bamboo Pole; Winded Bandanna
+4,04,10% of attack damage is transformed into HP.,攻撃ダメージの10%をHPに変換する。,0,
+5,05,May transform inflicted damage into HP.,一定確率で与えたダメージをHPに変換する。,10,Vampire Sword; Bloody Knuckle; Bloody Nails; Bloody Claw; Bloody Duster; Bloody Murder; Tome of Necromancy; Bloodsucking Fang; Drainwing; Undead Sword
+6,06,May restore half of the damage inflicted by an enemy attack.,"敵の攻撃を受けダメージを負った際、一定確率で
+受けたダメージの半分を回復する。",3,Ring of Healing; Metabolizer; Allfather Kobold Shirt
+7,07,"In battle, time needed to recover from status ailments is halved.
+The Cure Condition effect.","戦闘中、状態異常になっている時間が通常の
+半分になる。キュアコンディションの効果。",2,Fairy-in-the-box; Radish
+8,08,Improves chance of performing a guard.,ガード率を上昇させる。,2,Worn Shield; Freya's Cap
+9,09,May negate magic damage.,一定確率で魔法ダメージを無効化する。,4,Mask Fragment; Snakebelly Armor; Shell Shade; Valkyrie Kobold Mail
+10,0A,May reflect magic.,一定確率で魔法を反射する。,3,Mirror Fragment; Crystal Ball; Purple Mirror
+11,0B,Doubles HIT during battle.,戦闘中のHITが倍になる。,3,Tentacles; Unladen Swallow Scales; Bird Ring
+12,0C,"ATK increases with each miss.
+Effect ceases when the attack mode ends.","ミスするたびにATKがアップする。
+上昇したダメージは攻撃モードを解除すると戻る。",8,Full-color Lenneth; Obsidian Claw; Bora Scales; Amber Lenneth; Metallic Lenneth; Crystal Lenneth; Cypress Quarterstaff; Third Proof
+13,0D,"Chance of a critical attack increases with each miss.
+Effect ceases when the attack mode ends. ","ミスするたびにクリティカルの発生確率を上昇させる。
+上昇した発生率は攻撃モード解除時にリセット。",3,Khamsin Scales; Blood Jewel; Die-cast Lance
+14,0E,"Causes normal attacks to miss, but critical attacks and certain
+special attacks will strike home.","通常攻撃をミスするようになる。
+ただし、クリティカルと一部の特殊攻撃は命中する。",3,Garnet; Ghibli Scales; Iron Pipe
+15,0F,"Damage inflicted on enemy increases, but each attack reduces
+HP by 5% of maximum.","敵に与えるダメージが上昇する。
+ただし攻撃の度に最大HPの5%を消費してしまう。",3,Vampire Claw; Sable Dragonscales; Bloody Patch
+16,10,"Part of the damage inflicted on the enemy is transformed into
+HP.",敵に与えたダメージの一部をHPに還元させ回復する。,4,Soulslayer; Vampire Fang; Steelwing; Tiny Bugs
+17,11,"Increased damage inflicted on the enemy as long as HP is at
+maximum. Once hurt, the effect ceases.","HP満タン状態の間、敵に与えるダメージがアップ。
+ダメージを負うと元に戻る。",1,Adamantite
+19,13,"In battle, fortune smiles upon you when all digits in your HP
+value are the same. The higher the digit, the luckier.","戦闘中、HPがゾロ目になると幸運な事が起こる。
+その時のケタが高いほど大きな幸運になる。",8,Bat Umbrella; Sacred O Part; Dipan Pennant; Firefly Fire; Self-help Manual; Ham-Star; Afro Puffs; Solomon's Ring
+20,14,"During a battle, character parameters improve as HP falls.",戦闘中、HPが減るとパラメータが上昇する。,4,"Demon Sword ""Levantine""; Brilliant Peacemaker; Dragon Rib; New Item Catalog"
+21,15,"During a battle, Special Attack power improves as HP falls.",戦闘中、HPが減ると決め技の威力が上昇する。,2,Stonecutting Pincers; Dog Ring
+23,17,"Poison damage actually heals the victim, but only in battle.",戦闘中のみ毒のダメージで回復するようになる。,1,Vegetable Seed
+24,18,"When suffering from Poison in a battle, MAG goes up.
+Critical Rank also increases.","戦闘中、状態異常（毒）になるとMAGがアップする。
+更にクリティカルランクも上昇する。",2,Dragon Scales; Pure White Plume
+25,19,"When suffering from Frailty in a battle, attack damage against
+foes increases. Critical attack odds also increase.","戦闘中、状態異常（衰弱）になると敵に与えるダメージが
+大幅にアップ。更にクリティカルの発生率も上昇する。",2,Bone Mask; Fatal Seed
+29,1D,"ATK increases when inflicted with Silence.
+Critical attack odds also increase.","状態異常（沈黙）時、ATKがアップ。
+更にクリティカルの発生率も上昇する。",4,Empty Shell; Protection Shade; Empty Box; Depressing Kobold Shirt
+33,21,"When character is on the verge of dying, entire party is given
+first aid, except for the dying character him/herself.","自分が瀕死になるとパーティー全体にファーストエイドが
+発生する。ただし自分自身には発生しない。",6,Golem Heart; Wing of Darkness; Citrine; Insect King's Wing; Moon Pearl; Double-sided Tape
+34,22,"All status levels go up when stricken by any ailment.
+Effect only occurs in a battle.","状態異常中、すべてのステータスが上昇する。
+効果は戦闘時のみ発生する。",1,Black Crystal
+35,23,"Critical attack power doubles. However, if attack fails to defeat
+enemy, damage is inflicted upon character as well.","クリティカルの威力を2倍にする。ただしその一撃で
+相手が倒せなかった場合そのダメージを自分も負う",5,Dragonlord's Nerves; Accuracy Imprint; Dragon Skull; G-seed; Wisdom Wig
+36,24,Increases maximum HP value by 10%.,HPの最大値が10%上昇する。,5,Heart Core; Tiny Flower; Lily; Weeping Lily; Gladiolus
+37,25,"Increases maximum HP value by 3%.
+Enhance by linking.","HPの最大値が3%上昇する。
+リンクで強化できる。",6,Immense Incisor; Dragon Sapphire; Black Pearl; Pixie Cube; Baraka; Dragonmaggots
+38,26,"Increases maximum HP value by 5%.
+Enhance by linking.","HPの最大値が5%上昇する。
+リンクで強化できる。",6,Monstrous Molar; Dragon Emerald; Dragon Ruby; Vampire Heart; Augite of Life; Phosphate Ore
+39,27,Increases ATK by 15%.,ATKが15%上昇する。,1,Great Eagle Heart
+40,28,"Increases ATK by 3%.
+Enhance by linking.","ATKが3%上昇する。
+リンクで強化できる。",7,Dragon's Talon; Koboldriver; Swordfish Snout; Ram's Horn; Cutting Claw; Busted Sword; Beryl Bracelet
+41,29,"Increases ATK by 5%.
+Enhance by linking.","ATKが5%上昇する。
+リンクで強化できる。",10,Colossal Canine Tooth; Red Fang; Gargoyle's Wings; Narwhal Tooth; tri-Emblem Alpha; Busted Hammer; Symbol of Might; Assault Missile; Drilling Beak; Valkyrie Favor
+42,2A,Increases MAG by 15%.,MAGが15%上昇する。,1,Monsters Canine Tooth
+43,2B,"Increases MAG by 3%.
+Enhance by linking.","MAGが3%上昇する。
+リンクで強化できる。",8,Icebreath Core; Indigo Plume; Aura Force; Indigo Wing; Mace Head; Core Ruby; Busted Staff; Blue Apple
+44,2C,"Increases MAG by 5%.
+Enhance by linking.","MAGが5%上昇する。
+リンクで強化できる。",5,Copper Coin; Chaos Force; Demon Horn; Core Emerald; tri-Emblem Beta
+45,2D,Increases HIT by 15%.,HITが15%上昇する。,2,Beast's Fang; Spiral Arrowhead
+46,2E,"Increases HIT by 3%.
+Enhance by linking.","HITが3%上昇する。
+リンクで強化できる。",13,Raptor's Talon; Koboldapult; Insect Stinger; Gas Ejector; Red Ejector; Stone Bullet; Ammunition Shell; Counterfeit Crystal; Scissorhand; Falcon Imprint; Busted Bow; Ruby-Eyed Bee; Red Cherry
+47,2F,"Increases HIT by 5%.
+Enhance by linking.","HITが5%上昇する。
+リンクで強化できる。",7,Jet Ejector; Armor Piercer; Piercing Imprint; Busted Spear; Vision Orb; Vortex Crest; Bullets of Evil
+48,30,Increases AVD by 20%.,AVDが20%上昇する。,1,Sight Stone
+49,31,"Increases AVD by 3%.
+Enhance by linking.","AVDが3%上昇する。
+リンクで強化できる。",6,Charged Tailfeather; Crimson Feather; Eyeball; Goblin Tooth; Prancing Horse; Antique Pendant
+50,32,"Increases AVD by 5%.
+Enhance by linking.","AVDが5%上昇する。
+リンクで強化できる。",5,Dragon's Wingbone; Windswept Tailfeather; Evergreen Feather; Crimson Wasp; Demon's Parabola
+51,33,Increases RDM by 15%.,RDMが15%上昇する。,2,Tail Armor; Steel Hairband
+52,34,"Increases RDM by 3%.
+Enhance by linking.","RDMが3%上昇する。
+リンクで強化できる。",4,Monster Scales; Beetle Shell; Vermillion Scales; Banshee Scales
+53,35,"Increases RDM by 5%.
+Enhance by linking.","RDMが5%上昇する。
+リンクで強化できる。",2,Evergreen Scales; Verdigris Scales
+54,36,Increases RST by 20%.,RSTが20%上昇する。,1,Firemouse Fur
+55,37,"Increases RST by 3%.
+Enhance by linking.","RSTが3%上昇する。
+リンクで強化できる。",6,Pact Chain; Giant Amber; Griffon Talon; Red Copper Mirror; Blue Bronze Mirror; Blue Doll
+56,38,"Increases RST by 5%.
+Enhance by linking.","RSTが5%上昇する。
+リンクで強化できる。",2,Hollow Shell; Spectral Wing
+57,39,Boosts Special Attack damage by 20%.,決め技ダメージが20%上昇する。,2,Wing Feather; Homing Scales
+58,3A,Boosts Special Attack damage by 30%.,決め技ダメージが30%上昇する。,4,"Elemental Edge; Ignite Sword; Hauteclaire; Slashing Sword ""Farewell"""
+59,3B,"Boosts Special Attack damage by 5%.
+Enhance by linking.","決め技ダメージが5%上昇する。
+リンクで強化できる。",12,Battering Ram's Horn; Bonafide Bone; Big Needle; Lance Needle; Tailclaw; Tailbanger; Drilling Ram's Horn; Busted Greatsword; Rising Dragon Talon; Scythe Claw; Blade Claw; Crimson Scales
+60,3C,"Increases chance of a critical attack.
+Equipping more will have a cumulative effect.","クリティカルの発生率が上昇する。
+複数装備するとその分効果は重複する。",3,Sharp Spearhead; Wyvern's Wingbone; Lucky Tail
+61,3D,Guaranteed critical attack.,必ずクリティカルになる。,2,Ascalon; Blue Gale
+67,43,May inflict Poison on the target.,一定確率で攻撃対象を状態異常（毒）にする。,1,White Flower Petal
+68,44,"Has a 40% chance of negating Poison during a battle.
+Enhance by linking.","戦闘中、状態異常（毒）を40%の確率で無効化する。
+リンクで強化できる。",8,Red Flower Petal; Poison Seed; Golem Eye; Amber Core; Dragon Gallstones; Red Dragon Bile; Celadon Chick; Green Kittens
+69,45,Provides protection against Poison.,状態異常（毒）を完全に防ぐ。,1,Poison Check
+72,48,May inflict Paralysis on the target.,一定確率で攻撃対象を状態異常（麻痺）にする。,4,Sword of Silvans; Legion; Platinum Fly; Crystal Mask
+73,49,"Has a 40% chance of negating Paralysis during a battle.
+Enhance by linking.","戦闘中、状態異常（麻痺）を40%の確率で無効化する。
+リンクで強化できる。",4,Gold Coin; Gremlin Core; Electricbreath Core; Sabertooth
+74,4A,Completely negates Paralysis.,状態異常（麻痺）を完全に防ぐ。,1,Paralyze Check
+75,4B,"On very rare occasions, will inflict Doom on target.",ごく稀に攻撃対象を即死させる。,1,Beak
+76,4C,May inflict Doom on the target.,一定確率で攻撃対象を即死させる。,5,Caliburn; METH Seal; Dragon Meat Paste; Evil Eye of Death; Demon's Left Arm
+77,4D,"Has a 40% chance of negating Doom caused by a foe's attack.
+Enhance by linking.","敵の攻撃の即死効果を40%の確率で無効化する。
+リンクで強化できる。",2,Dead Man's Gem; Sharp Scissor Heart
+78,4E,Completely negates Doom caused by a foe's attack.,敵の攻撃の即死効果を完全に防ぐ。,0,
+81,51,May inflict Silence on the target.,一定確率で攻撃対象を状態異常（沈黙）にする。,2,Evil Mirror; Demon's Hoof
+82,52,"Has a 40% chance of negating Silence during a battle.
+Enhance by linking.","戦闘中、状態異常（沈黙）を40%の確率で無効化する。
+リンクで強化できる。",2,Lamb's Horn; Spiked Claw
+83,53,Completely negates Silence.,状態異常（沈黙）を完全に防ぐ。,1,Silence Check
+87,57,"Has a 40% chance of negating Curse during a battle.
+Enhance by linking.","戦闘中、状態異常（呪い）を40%の確率で無効化する。
+リンクで強化できる。",4,Rainbow Scales; Demon's Blaze; Petrified Ash; Cursed Soul
+88,58,Completely negates Curse.,状態異常（呪い）を完全に防ぐ。,1,Curse Check
+91,5B,May inflict Confusion on the target.,一定確率で攻撃対象を状態異常（混乱）にする。,2,Headless Doll; Tuning Wing
+92,5C,"Has a 40% chance of negating Confusion during a battle.
+Enhance by linking.","戦闘中、状態異常（混乱）を40%の確率で無効化する。
+リンクで強化できる。",3,Dragon's Eyeball; Evil Eye Gem; Little Devil Heart
+93,5D,Completely negates Confusion.,状態異常（混乱）を完全に防ぐ。,1,Confuse Check
+101,65,May inflict Stone on the target.,一定確率で攻撃対象を状態異常（石化）にする。,4,"Spear ""Basilisk""; Diablo Horn; Sharp Scissor Wing; Mirror of the Lake"
+102,66,"Has a 40% chance of negating Stone during a battle.
+Enhance by linking.","戦闘中、状態異常（石化）を40%の確率で無効化する。
+リンクで強化できる。",3,Warped Horn; Green Gallbladder; Tough Fin
+103,67,Completely negates Stone.,状態異常（石化）を完全に防ぐ。,1,Stone Check
+106,6A,May inflict Faint on the target.,一定確率で攻撃対象を状態異常（気絶）にする。,5,Gargoyle's Arch; Giant Pincers; Big Bugeye; Steel Horseshoe; Cat Ring
+107,6B,"Has a 40% chance of negating Faint during a battle.
+Enhance by linking.","戦闘中、状態異常（気絶）を40%の確率で無効化する。
+リンクで強化できる。",4,Bat Ear; Beetle Horn; Thunderbreath Core; Pulverizing Bone
+108,6C,Completely negates Faint.,状態異常（気絶）を完全に防ぐ。,1,Stun Check
+111,6F,May inflict Freeze on the target.,一定確率で攻撃対象を状態異常（凍結）にする。,2,Noblewoman's Ball; Kraken Fang
+112,70,"Has a 40% chance of negating Freeze during a battle.
+Enhance by linking.","戦闘中、状態異常（凍結）を40%の確率で無効化する。
+リンクで強化できる。",5,Frostbreath Core; Blue Soul Flame; Geist Core; Vermillion Cartilage; Verdigris Cartilage
+113,71,Completely negates Freeze.,状態異常（凍結）を完全に防ぐ。,1,Freeze Check
+121,79,May inflict Frailty on the target.,一定確率で攻撃対象を状態異常（衰弱）にする。,4,Flamberge; Walkflower Root; Bone Relief; Rose Imprint
+122,7A,"Has a 40% chance of negating Frailty during a battle.
+Enhance by linking.","戦闘中、状態異常（衰弱）を40%の確率で無効化する。
+リンクで強化できる。",3,Thick Bone; Bone Mace; Axe Crust
+123,7B,Completely negates Frailty.,状態異常（衰弱）を完全に防ぐ。,1,Frailty Check
+126,7E,"May inflict Poison, Confusion, Silence, Freeze, Paralysis,
+Faint, or Stone on the target.","一定確率で攻撃対象を毒、混乱、沈黙、凍結、麻痺、
+石化、気絶のいずれかにする。",3,Blackened Scales; Black Dragon Gallstone; Demon's Right Arm
+127,7F,"40% chance of negating Poison, Confusion, Silence, Freeze,
+Paralysis, Faint or Stone in a battle. Enhance by linking.","戦闘中、毒、混乱、沈黙、凍結、麻痺、石化、気絶を
+40%の確率で無効化する。リンクで強化できる。",11,Emerald Horn; Scarlet Fang; Pentachrome Breath Core; Emerald Heart Core; Pentachrome Scales; Mithril Ore; Rotted Scales; Wisdom Jewel; Holybreath Core; Dragon Palm; Ouroboros Symbol
+129,81,Chance of teleporting enemy target out of the battlefield.,一定確率で攻撃対象を戦場外へ転送する。,2,Sylphide's Arrowhead; Philosopher's Pebble
+131,83,"Extra 3% of fire damage is inflicted when attacking.
+Enhance by linking.","攻撃時、3%の炎属性ダメージが加算される。
+リンクで強化できる。",4,Fuchsia Spinel; Teal Spinel; Firebreath Core; Blazebreath Core
+132,84,"Extra 5% of fire damage is inflicted when attacking.
+Enhance by linking.","攻撃時、5%の炎属性ダメージが加算される。
+リンクで強化できる。",3,Chartreuse Spinel; Flamebreath Core; Scarlet Exhalation
+133,85,"Fire damage is reduced by 3%.
+Enhance by linking.","炎属性ダメージを3%減少させる。
+リンクで強化できる。",3,Hot Plate; Red Soul Flame; Eternal Flame
+134,86,"Fire damage is reduced by 5%.
+Enhance by linking.","炎属性ダメージを5%減少させる。
+リンクで強化できる。",2,Solar Jewel; Noblewoman's Phosphor
+135,87,"3% chance of draining foe's health with fire damage and adding
+it to own HP. Enhance by linking.","炎属性ダメージを3%の確率で吸収する。
+リンクで強化できる。",1,Flare Ore
+136,88,"5% chance of draining foe's health with fire damage and adding
+it to own HP. Enhance by linking.","炎属性ダメージを5%の確率で吸収する。
+リンクで強化できる。",2,Pyrotechnic Ore; Noblewoman's Fire
+137,89,"Extra 3% of freeze damage is inflicted when attacking.
+Enhance by linking.","攻撃時、3%の氷属性ダメージが加算される。
+リンクで強化できる。",2,Rose Quartz; Indigo Quartz
+138,8A,"Extra 5% of freeze damage is inflicted when attacking.
+Enhance by linking.","攻撃時、5%の氷属性ダメージが加算される。
+リンクで強化できる。",1,Sage Quartz
+139,8B,"Freeze damage is reduced by 3%.
+Enhance by linking.","氷属性ダメージを3%減少させる。
+リンクで強化できる。",1,Fish Scales
+140,8C,"Freeze damage is reduced by 5%.
+Enhance by linking.","氷属性ダメージを5%減少させる。
+リンクで強化できる。",1,Core Spinel
+141,8D,"3% chance of draining foe's health with freeze damage and
+adding it to own HP. Enhance by linking.","氷属性ダメージを3%の確率で吸収する。
+リンクで強化できる。",3,Blizzardbreath Core; Hail Jewel; Soul Pearl
+142,8E,"5% chance of draining foe's health with freeze damage and
+adding it to own HP. Enhance by linking.","氷属性ダメージを5%の確率で吸収する。
+リンクで強化できる。",3,Silver Coin; Ice Jewel; Ymir's Tear
+143,8F,"Extra 3% of lightning damage is inflicted when attacking.
+Enhance by linking.","攻撃時、3%の雷属性ダメージが加算される。
+リンクで強化できる。",2,Scarlet Alloy; Cerulean Alloy
+144,90,"Extra 5% of lightning damage is inflicted when attacking.
+Enhance by linking.","攻撃時、5%の雷属性ダメージが加算される。
+リンクで強化できる。",2,Verdigris Alloy; Boltbreath Core
+145,91,"Lightning damage is reduced by 3%.
+Enhance by linking.","雷属性ダメージを3%減少させる。
+リンクで強化できる。",2,Copper Splint; Electric Bone
+146,92,"Lightning damage is reduced by 5%.
+Enhance by linking.","雷属性ダメージを5%減少させる。
+リンクで強化できる。",2,Orientation Scales; Sprinter Cell
+147,93,"3% chance of draining foe's health with lightning damage and
+adding it to own HP. Enhance by linking.","雷属性ダメージを3%の確率で吸収する。
+リンクで強化できる。",1,Lightning Stone
+148,94,"5% chance of draining foe's health with lightning damage and
+adding it to own HP. Enhance by linking.","雷属性ダメージを5%の確率で吸収する。
+リンクで強化できる。",3,Bolt Coin; Thor's Rage; Wind-up Screw
+149,95,"Extra 3% of earth damage is inflicted when attacking.
+Enhance by linking.","攻撃時、3%の土属性ダメージが加算される。
+リンクで強化できる。",5,Polished Red Ore; Polished Blue Ore; Walkflower Leg; Insect Claw; Insect Blade
+150,96,"Extra 5% of earth damage is inflicted when attacking.
+Enhance by linking.","攻撃時、5%の土属性ダメージが加算される。
+リンクで強化できる。",5,Polished Green Ore; Walkflower Blade; Warped Teeth; Undead Dragon Bone; Deep Doom
+151,97,"Earth damage is reduced by 3%.
+Enhance by linking.","土属性ダメージを3%減少させる。
+リンクで強化できる。",3,Skull Receptacle; Skeleton Goblet; Walkflower Tendril
+152,98,"Earth damage is reduced by 5%.
+Enhance by linking.","土属性ダメージを5%減少させる。
+リンクで強化できる。",2,Black Skull; Desolation Gem
+153,99,"3% chance of draining foe's health with earth damage and
+adding it to own HP. Enhance by linking.","土属性ダメージを3%の確率で吸収する。
+リンクで強化できる。",3,Gasbreath Core; Poisonbreath Core; Blue Bubble Core
+154,9A,"5% chance of draining foe's health with earth damage and
+adding it to own HP. Enhance by linking.","土属性ダメージを5%の確率で吸収する。
+リンクで強化できる。",5,Toxicbreath Core; Toxic Seed; Green Bubble Core; Fool's Gem; Rotten Dragon Liver
+155,9B,"Extra 3% of holy damage is inflicted when attacking.
+Enhance by linking.","攻撃時、3%の聖属性ダメージが加算される。
+リンクで強化できる。",2,Dragon's Horn; Copper Signet
+156,9C,"Extra 5% of holy damage is inflicted when attacking.
+Enhance by linking.","攻撃時、5%の聖属性ダメージが加算される。
+リンクで強化できる。",4,Red Horn; Shiningbreath Core; Arc-en-Ciel; Orichalcum
+157,9D,"Holy damage is reduced by 3%.
+Enhance by linking.","聖属性ダメージを3%減少させる。
+リンクで強化できる。",2,Dragon's Fang; Sacred Spinel
+158,9E,"Holy damage is reduced by 5%.
+Enhance by linking.","聖属性ダメージを5%減少させる。
+リンクで強化できる。",3,Crown; Transparent Wing; Eternal Silver
+159,9F,"Extra 3% of darkness damage is inflicted when attacking.
+Enhance by linking.","攻撃時、3%の闇属性ダメージが加算される。
+リンクで強化できる。",1,Darkbreath Core
+160,A0,"Extra 5% of darkness damage is inflicted when attacking.
+Enhance by linking.","攻撃時、5%の闇属性ダメージが加算される。
+リンクで強化できる。",3,Dark Amulet; Blackbreath Core; Dark Matter
+161,A1,"Darkness damage is reduced by 3%.
+Enhance by linking.","闇属性ダメージを3%減少させる。
+リンクで強化できる。",3,Black Wing Skin; Abyss Cloak; Bat Cloak
+162,A2,"Darkness damage is reduced by 5%.
+Enhance by linking.","闇属性ダメージを5%減少させる。
+リンクで強化できる。",5,Cask of Offering; Jet Black Wing; Damascus Ore; Dark Carapace; Dark Votive Cup
+163,A3,"Inflicts heavy damage against Beast enemies.
+A critical skill effect (Beast Bludgeon).","獣系の敵に対して高いダメージを与える。
+クリティカルスキル（ビーストスレイヤー）の効果。",1,Sabertooth Saber
+164,A4,"Inflicts heavy damage against Plant enemies.
+A critical skill effect (Weed Whacker).","植物系の敵に対して高いダメージを与える。
+クリティカルスキル（プラントスレイヤー）の効果。",2,Lotus Slicer; Greenery Slayer
+165,A5,"Inflicts heavy damage against Insect enemies.
+A critical skill effect (Bug Swatter).","虫系の敵に対して高いダメージを与える。
+クリティカルスキル（インセクトスレイヤー）の効果。",1,Spider Fighter
+166,A6,"Inflicts heavy damage against Magic enemies.
+A critical skill effect (Magician Slayer).","魔術師系の敵に対して高いダメージを与える。
+クリティカルスキル（マジックスレイヤー）の効果。",2,Runeslayer; Mage Slayer
+167,A7,"Inflicts heavy damage against Unholy enemies.
+A critical skill effect (Unholy Purifier).","不浄な敵に対して高いダメージを与える。
+クリティカルスキル（アンホーリースレイヤー）の効果。",1,Wild Chalice
+168,A8,"Inflicts heavy damage against Scaled enemies.
+A critical skill effect (Descaling Might).","鱗に覆われた敵に対して高いダメージを与える。
+クリティカルスキル（スケイルスラッシャー）の効果。",2,"Harpe; Great Spear ""Dinosaur"""
+169,A9,"Inflicts heavy damage against Incorporeal enemies.
+A critical skill effect (Ghost Buster).","実体を持たない敵に対して高いダメージを与える。
+クリティカルスキル（ゴーストバスター）の効果。",1,Karsnaut
+170,AA,"Inflicts heavy damage against Giant enemies.
+A critical skill effect (Giant Killer).","巨大な敵に対して高いダメージを与える。
+クリティカルスキル（ジャイアントキラー）の効果。",3,Zweihander; Elhanan's Fingertips; Ether Laser
+171,AB,"Inflicts heavy damage against Dragon enemies.
+A critical skill effect (Dragon Slayer).","竜系の敵に対して高いダメージを与える。
+クリティカルスキル（ドラゴンスレイヤー）の効果。",3,Dragon Slayer; Bahamut Tear; Improved Dragonslayer
+172,AC,"Inflicts heavy damage against Demon enemies.
+A critical skill effect (Demon Destroyer).","悪魔族の敵に対して高いダメージを与える。
+クリティカルスキル（デーモンスレイヤー）の効果。",2,Tathlum; Incense
+173,AD,"Inflicts heavy damage against Divine enemies.
+A critical skill effect (God Destroyer).","神族の敵に対して高いダメージを与える。
+クリティカルスキル（ゴッドスレイヤー）の効果。",1,Magic Dragon Horn
+174,AE,A 10% chance of inflicting Confusion on the foe when attacking.,攻撃時、10%の確率で攻撃対象を状態異常（混乱）にする。,1,Helgi's Sword
+175,AF,"Causes attack damage to vary greatly.
+Doubly so against Divine enemies.","ダメージが大きくぶれるようになる。
+神族系の場合、さらに倍になる。",1,Angel Slayer
+176,B0,"When equipped, Frailty is inflicted when a battle begins.",装備すると、戦闘開始時に状態異常（衰弱）が発生する。,0,
+178,B2,Causes Frailty for all attacks in which damage is received.,"攻撃を受けると、その総てに状態異常（衰弱）が
+発生する。",0,
+179,B3,Attack damage equal to character level multiplied by 20.,攻撃ダメージが現レベルの20倍の値に固定される。,1,Sylvan Bow
+182,B6,All element tolerance and ailment resistance is nullified.,全ての属性と状態異常耐性を無にする。,0,
+183,B7,Wounds are healed by the blessing of the gods.,神の祝福により傷が癒える。,1,Phoenix Garb
+184,B8,None,なし,0,
+185,B9,None,なし,1,Elfin Taffeta
+186,BA,None,なし,0,
+187,BB,None,なし,0,
+188,BC,None,なし,0,
+189,BD,None,なし,1,Silver Scales
+190,BE,None,なし,1,Flame Mist
+191,BF,None,なし,0,
+192,C0,None,なし,1,Dragon Armor
+193,C1,None,なし,0,
+194,C2,None,なし,1,Mithril Plate
+195,C3,Inflicts heavy damage against female characters.,女性に対して高いダメージを与える。,2,Arondight; White Loincloth
+196,C4,The official figures are in!,これが真実の公弐設定らしい。,1,Truthade
+197,C5,Combo Gauge increase is set to 1.5 times normal.,コンボゲージ増加量が通常の1.5倍になる。,1,Crest Estoc
+198,C6,Strike twice with each attack.,攻撃が2度ヒットするようになる。,2,Sun Shower; Doublecross
